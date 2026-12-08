@@ -33,6 +33,7 @@ import SalaStampa from "./pages/SalaStampa";
 import StatisticheSquadre from "./pages/StatisticheSquadre";
 import { ScheduleProvider } from "./context/ScheduleContext";
 import { AuthProvider } from "./context/AuthContext";
+import { HolidayPopup } from "./components/HolidayPopup";
 import { queryClient } from "@/queryClient";
 
 const App = () => (
@@ -44,6 +45,7 @@ const App = () => (
             <Toaster />
             <Sonner />
             <BrowserRouter>
+              <HolidayPopup />
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/classifica" element={<Classifica />} />
