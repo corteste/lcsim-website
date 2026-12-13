@@ -39,13 +39,9 @@ import {
 import { getPlayersSumStats } from "@/hooks/use-players-stats";
 import { PlayerStatsSum } from "@/types/playerStats";
 import { getTeams } from "@/hooks/use-teams";
-import PlayerDetails from "@/components/player/playerDetails";
-import { Player } from "@/types/player";
-import { fetchPlayerById } from "@/services/playersService";
-import { Loader2 } from "lucide-react";
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
 import { supabase } from "@/supabaseClient";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { TotwPitch } from "@/components/stats/TotwPitch";
 
 const PLAYERS_PER_PAGE = 10;
@@ -249,14 +245,12 @@ function getStatDisplay(
 }
 
 const Statistiche = () => {
+  const navigate = useNavigate();
   const [statType, setStatType] = useState<StatCategory>("goalscorers");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [teamFilter, setTeamFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [selectedPlayer, setSelectedPlayer] = useState<PlayerStatsSum | null>(null);
-  const [fullPlayer, setFullPlayer] = useState<Player | null>(null);
-  const [loadingFullPlayer, setLoadingFullPlayer] = useState<boolean>(false);
   const [startersMap, setStartersMap] = useState<Map<number, number>>(new Map());
 
   // Calcolo presenze da titolare per stagione attiva (Punto #52)
@@ -291,72 +285,16 @@ const Statistiche = () => {
     loadStarters();
   }, []);
 
-  // Fetch full Player details when a player is selected
-  const handleSelectPlayer = async (playerStat: PlayerStatsSum) => {
-    setSelectedPlayer(playerStat);
-    setLoadingFullPlayer(true);
-    try {
-      const full = await fetchPlayerById(Number(playerStat.ID));
-      if (full) {
-        setFullPlayer(full);
-      } else {
-        // Fallback minimal player object
-        setFullPlayer({
-          ID: Number(playerStat.ID),
-          Nome: playerStat.Nome,
-          Cognome: playerStat.Cognome,
-          Posiz: playerStat.Posiz,
-          Squadra: playerStat.Squadra,
-          DOB: new Date(),
-          Età: 25,
-          Nazionalità: "ITA",
-          Altezza: 180,
-          Peso: 75,
-          Piede: "DX",
-          PiedeDebole: "3",
-          XP: 0,
-          WROff: null,
-          WRDef: null,
-          OVR: 75,
-          POR: null, DIF: null, CEN: null, MEN: null, ATT: null, FIS: null, CPZ: null,
-          RIFP: null, PREP: null, TUFP: null, POSP: null, RINP: null, MARC: null,
-          CONT: null, AGGR: null, SCIV: null, INTR: null, PASC: null, PASL: null,
-          CRSS: null, CTRP: null, VISI: null, EFFT: null, POTN: null, PIAZ: null,
-          PTIR: null, TIRD: null, DRBL: null, TIRV: null, TSTA: null, FINA: null,
-          ACCL: null, VELO: null, RESI: null, FRZA: null, AGIL: null, ELEV: null,
-          RIFL: null, EQLB: null, PNIZ: null, CRIG: null, MABI: null, Tratti: null,
-          RuoloInCampo: null, MarketStatus: null, Role1: null, Role2: null,
-          Trait1: null, Trait2: null, IconTrait1: null, IconTrait2: null
-        });
-      }
-    } catch (err) {
-      console.error("Errore fetch dati completi calciatore:", err);
-    } finally {
-      setLoadingFullPlayer(false);
-    }
+  // Navigazione alla scheda unificata calciatore
+  const handleSelectPlayer = (playerStat: PlayerStatsSum) => {
+    navigate(`/giocatore/${playerStat.ID}?tab=statistiche`);
   };
 
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get("tab") === "totw" ? "totw" : "stats";
 
-  const handleSelectPlayerById = async (playerId: number) => {
-    setSelectedPlayer(null);
-    setLoadingFullPlayer(true);
-    try {
-      const full = await fetchPlayerById(playerId);
-      if (full) {
-        setFullPlayer(full);
-      }
-    } catch (err) {
-      console.error("Errore fetch dettagli calciatore:", err);
-    } finally {
-      setLoadingFullPlayer(false);
-    }
-  };
-
-  const handleClosePlayerModal = () => {
-    setSelectedPlayer(null);
-    setFullPlayer(null);
+  const handleSelectPlayerById = (playerId: number) => {
+    navigate(`/giocatore/${playerId}`);
   };
 
   const { teams } = getTeams();
@@ -1108,7 +1046,7 @@ const Statistiche = () => {
                             className="h-7 px-2 text-xs font-semibold group-hover:text-emerald-600"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedPlayer(player);
+                              handleSelectPlayer(player);
                             }}
                           >
                             Dettagli
@@ -1191,32 +1129,6 @@ const Statistiche = () => {
           </>
         )}
       </main>
-
-      {/* PLAYER ADVANCED STATS & FULL CHARACTERISTICS MODAL */}
-      {(selectedPlayer || fullPlayer || loadingFullPlayer) && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto"
-          onClick={handleClosePlayerModal}
-        >
-          {loadingFullPlayer && !fullPlayer ? (
-            <div 
-              className="p-8 rounded-2xl bg-card border border-border/80 shadow-2xl flex flex-col items-center gap-3 text-sm font-semibold text-foreground animate-scale-in"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <span>Caricamento scheda calciatore...</span>
-            </div>
-          ) : fullPlayer ? (
-            <PlayerDetails
-              currentPlayer={fullPlayer}
-              initialStats={selectedPlayer || undefined}
-              defaultTab={selectedPlayer ? "stats" : "overview"}
-
-              onClose={handleClosePlayerModal}
-            />
-          ) : null}
-        </div>
-      )}
     </div>
   );
 };

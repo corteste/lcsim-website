@@ -37,6 +37,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   getRoleColor,
   getPosGroup,
@@ -51,7 +52,6 @@ import { Player } from "@/types/player";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/supabaseClient";
 import { toast } from "sonner";
-import PlayerDetails from "@/components/player/playerDetails";
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
 import { isEligibleForMarketStatus } from "@/types/marketStatus";
 import { OFFICIAL_SUBROLES } from "@/types/training";
@@ -161,6 +161,7 @@ export const POSITION_SORT_ORDER: Record<string, number> = {
 
 const ListaGiocatori = () => {
   const { effectiveTeam } = useAuth();
+  const navigate = useNavigate();
   const { players, loading: playersLoading } = getPlayers();
   const { teams } = getTeams();
 
@@ -220,9 +221,6 @@ const ListaGiocatori = () => {
   // Paginazione (Scelta utente: 25 di default con scelta 15, 25, 50)
   const [pageSize, setPageSize] = useState<number>(25);
   const [currentPage, setCurrentPage] = useState<number>(1);
-
-  // Modale Dettagli Giocatore
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   // Pannello filtri avanzati collassabile su mobile
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
@@ -1047,7 +1045,13 @@ const ListaGiocatori = () => {
                       return (
                         <tr
                           key={player.ID}
-                          onClick={() => setSelectedPlayer(player)}
+                          onClick={() =>
+                            navigate(
+                              isRookie
+                                ? `/giocatore/${player.ID}?rookie=1`
+                                : `/giocatore/${player.ID}`
+                            )
+                          }
                           className="hover:bg-muted/40 cursor-pointer transition-colors group"
                         >
                           {/* Colonna OVR */}
@@ -1261,7 +1265,13 @@ const ListaGiocatori = () => {
                 return (
                   <Card
                     key={player.ID}
-                    onClick={() => setSelectedPlayer(player)}
+                    onClick={() =>
+                      navigate(
+                        isRookie
+                          ? `/giocatore/${player.ID}?rookie=1`
+                          : `/giocatore/${player.ID}`
+                      )
+                    }
                     className="overflow-hidden border border-border/80 bg-gradient-to-b from-card via-card/95 to-card/90 shadow-md hover:shadow-xl hover:border-primary/50 transition-all duration-200 cursor-pointer group flex flex-col justify-between"
                   >
                     <div>
@@ -1526,21 +1536,6 @@ const ListaGiocatori = () => {
           )}
         </div>
       </main>
-
-      {/* ========================================================================= */}
-      {/* 6. MODALE DETTAGLIO GIOCATORE (INGRANDITO, COMPLETO CON STATISTICHE & RADAR) */}
-      {/* ========================================================================= */}
-      {selectedPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => setSelectedPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-          />
-        </div>
-      )}
     </div>
   );
 };

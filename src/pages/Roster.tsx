@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { isRetiringSoon } from "@/utils/functions";
 import { RetiringBadge } from "@/components/player/RetiringBadge";
 import Navbar from "@/components/Navbar";
@@ -65,7 +66,6 @@ import { getPlayers } from "@/hooks/use-players";
 import { useAuth } from "@/context/AuthContext";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Player } from "@/types/player";
-import PlayerDetails from "@/components/player/playerDetails";
 import AdminTeamSelector from "@/components/AdminTeamSelector";
 import RequireAuthPrompt from "@/components/RequireAuthPrompt";
 import { supabase } from "@/supabaseClient";
@@ -204,6 +204,7 @@ const getStatColorClass = (val: number | string | null | undefined) => {
 
 const Roster = () => {
   const { user, effectiveTeam, effectiveTeamFullName, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const currentTeam = effectiveTeam;
   const currentTeamFullName = effectiveTeamFullName || currentTeam;
   const { players, loading } = getPlayers(currentTeam);
@@ -213,8 +214,6 @@ const Roster = () => {
   const [viewLayout, setViewLayout] = useState<"grid" | "table">("grid");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
-
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   // Kit & Accessories Customizer Modal state
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
@@ -970,7 +969,7 @@ const Roster = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setSelectedPlayer(player)}
+                        onClick={() => navigate(`/giocatore/${player.ID}`)}
                         className="h-7 text-xs font-semibold hover:text-emerald-600"
                       >
                         Scheda Completa
@@ -1169,7 +1168,7 @@ const Roster = () => {
                         <tr
                           key={player.ID}
                           className="hover:bg-muted/40 transition-colors group cursor-pointer"
-                          onClick={() => setSelectedPlayer(player)}
+                          onClick={() => navigate(`/giocatore/${player.ID}`)}
                           title={`Clicca per aprire la scheda di ${player.Nome} ${player.Cognome}`}
                         >
                           {/* Kit number */}
@@ -1764,19 +1763,6 @@ const Roster = () => {
           </TabsContent>
         </Tabs>
       </main>
-
-      {/* MODAL: PLAYER DETAILS INSPECTOR */}
-      {selectedPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4"
-          onClick={() => setSelectedPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-          />
-        </div>
-      )}
 
       {/* MODAL: KIT & ACCESSORIES CUSTOMIZER */}
       <Dialog

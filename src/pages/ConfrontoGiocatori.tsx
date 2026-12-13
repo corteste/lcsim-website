@@ -73,9 +73,8 @@ import {
   getStatDisplayByTokens,
   ScoutingDeptKey,
 } from "@/utils/scoutingConfig";
-import PlayerDetails from "@/components/player/playerDetails";
 import { toast } from "sonner";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Radar,
   RadarChart,
@@ -450,6 +449,7 @@ function getMacroPillars(player: ComparisonPlayer) {
 
 const ConfrontoGiocatori = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isTeamMode = location.pathname.startsWith("/mia-squadra");
 
   const { user, effectiveTeam, effectiveTeamFullName } = useAuth();
@@ -472,9 +472,6 @@ const ConfrontoGiocatori = () => {
   const [selectorTeam, setSelectorTeam] = useState<string>("ALL");
   const [selectorRole, setSelectorRole] = useState<string>("ALL");
   const [selectorSearch, setSelectorSearch] = useState<string>("");
-
-  // Full player details modal
-  const [selectedModalPlayer, setSelectedModalPlayer] = useState<Player | null>(null);
 
   // Active Category Tab
   const [activeTab, setActiveTab] = useState<string>("ALL");
@@ -885,7 +882,13 @@ const ConfrontoGiocatori = () => {
                     setSelectorTarget("left");
                     setSelectorSearch("");
                   }}
-                  onOpenDetails={() => setSelectedModalPlayer(leftPlayer)}
+                  onOpenDetails={() =>
+                    navigate(
+                      leftPlayer.isRookie
+                        ? `/giocatore/${leftPlayer.ID}?rookie=1`
+                        : `/giocatore/${leftPlayer.ID}`
+                    )
+                  }
                 />
               )}
 
@@ -898,7 +901,13 @@ const ConfrontoGiocatori = () => {
                     setSelectorTarget("right");
                     setSelectorSearch("");
                   }}
-                  onOpenDetails={() => setSelectedModalPlayer(rightPlayer)}
+                  onOpenDetails={() =>
+                    navigate(
+                      rightPlayer.isRookie
+                        ? `/giocatore/${rightPlayer.ID}?rookie=1`
+                        : `/giocatore/${rightPlayer.ID}`
+                    )
+                  }
                 />
               )}
             </div>
@@ -1336,19 +1345,6 @@ const ConfrontoGiocatori = () => {
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* 5. PLAYER FULL DETAIL MODAL (RADAR & ATTRIBUTES) */}
-      {selectedModalPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4"
-          onClick={() => setSelectedModalPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedModalPlayer}
-            onClose={() => setSelectedModalPlayer(null)}
-          />
-        </div>
-      )}
     </div>
   );
 };

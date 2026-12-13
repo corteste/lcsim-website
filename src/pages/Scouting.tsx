@@ -1,8 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
-import PlayerDetails from "@/components/player/playerDetails";
 import {
   Card,
   CardContent,
@@ -190,12 +188,12 @@ const ScoutingStatBar = ({
 };
 
 const Scouting = () => {
+  const navigate = useNavigate();
   const { user, isAdmin, effectiveTeam, availableTeams } = useAuth();
   const activeTeamId = effectiveTeam;
 
   const [rookies, setRookies] = useState<Player[]>([]);
   const [freeAgents, setFreeAgents] = useState<Player[]>([]);
-  const [inspectedFreeAgent, setInspectedFreeAgent] = useState<Player | null>(null);
   const [scoutingMap, setScoutingMap] = useState<Record<number, RookieScoutingRecord>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
@@ -1787,30 +1785,13 @@ const Scouting = () => {
                 handleTabChange("single");
               }}
               onInspectFreeAgent={(player) => {
-                setInspectedFreeAgent(player);
+                navigate(`/giocatore/${player.ID}`);
               }}
               onWishlistUpdated={loadWishlist}
             />
           </TabsContent>
         </Tabs>
       </main>
-
-      {/* MODAL DETTAGLIO CALCIATORE SVINCOLATO */}
-      {inspectedFreeAgent &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-            onClick={() => setInspectedFreeAgent(null)}
-          >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-7xl flex items-center justify-center">
-              <PlayerDetails
-                currentPlayer={inspectedFreeAgent}
-                onClose={() => setInspectedFreeAgent(null)}
-              />
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   );
 };
