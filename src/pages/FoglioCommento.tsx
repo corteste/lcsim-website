@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -73,9 +74,9 @@ import {
   getNationalityFlag,
   getTeamBackground,
 } from "@/utils/functions";
-import PlayerDetails from "@/components/player/playerDetails";
 
 export const FoglioCommento: React.FC = () => {
+  const navigate = useNavigate();
   const { user, isAdmin } = useAuth();
 
   // 1. Dati disponibilità (Stagioni e Giornate)
@@ -118,7 +119,6 @@ export const FoglioCommento: React.FC = () => {
   // 5. Stati UI & caricamento
   const [isLoadingMeta, setIsLoadingMeta] = useState<boolean>(true);
   const [isLoadingFormations, setIsLoadingFormations] = useState<boolean>(false);
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   // Inizializzazione stagioni & giornate disponibili
   useEffect(() => {
@@ -673,7 +673,7 @@ export const FoglioCommento: React.FC = () => {
                     teamFormation={homeFormation}
                     formationDef={homeFormationDef}
                     isHome={true}
-                    onSelectPlayer={setSelectedPlayer}
+                    onSelectPlayer={(p) => navigate(`/giocatore/${p.ID}`)}
                     disciplinaryMap={homeDisciplinaryMap}
                     diffs={homeDiffs}
                   />
@@ -685,7 +685,7 @@ export const FoglioCommento: React.FC = () => {
                     teamFormation={awayFormation}
                     formationDef={awayFormationDef}
                     isHome={false}
-                    onSelectPlayer={setSelectedPlayer}
+                    onSelectPlayer={(p) => navigate(`/giocatore/${p.ID}`)}
                     disciplinaryMap={awayDisciplinaryMap}
                     diffs={awayDiffs}
                   />
@@ -732,7 +732,7 @@ export const FoglioCommento: React.FC = () => {
                         {homeDiffs && homeDiffs.hasPrevious ? (
                           <FormationChangesSummary
                             diffs={homeDiffs}
-                            onSelectPlayer={setSelectedPlayer}
+                            onSelectPlayer={(p) => navigate(`/giocatore/${p.ID}`)}
                             borderless={true}
                           />
                         ) : (
@@ -817,7 +817,7 @@ export const FoglioCommento: React.FC = () => {
                         {awayDiffs && awayDiffs.hasPrevious ? (
                           <FormationChangesSummary
                             diffs={awayDiffs}
-                            onSelectPlayer={setSelectedPlayer}
+                            onSelectPlayer={(p) => navigate(`/giocatore/${p.ID}`)}
                             borderless={true}
                           />
                         ) : (
@@ -883,19 +883,6 @@ export const FoglioCommento: React.FC = () => {
           </div>
         )}
       </main>
-
-      {/* Modal Ispezione Dettaglio Calciatore */}
-      {selectedPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => setSelectedPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-          />
-        </div>
-      )}
     </div>
   );
 };

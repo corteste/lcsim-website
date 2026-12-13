@@ -1,5 +1,4 @@
 import Navbar from "@/components/Navbar";
-import PlayerDetails from "@/components/player/playerDetails";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -871,8 +870,11 @@ const Tattica = () => {
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  // Modale dettaglio giocatore
-  const [selectedPlayerModal, setSelectedPlayerModal] = useState<Player | null>(null);
+  // Apertura scheda unificata in nuova scheda per preservare lo stato tattico
+  const openPlayerProfileInNewTab = (player: Player | null | undefined) => {
+    if (!player?.ID) return;
+    window.open(`/giocatore/${player.ID}`, "_blank", "noopener,noreferrer");
+  };
 
   // Drag & Drop state
   const [draggedPlayerId, setDraggedPlayerId] = useState<number | null>(null);
@@ -1682,7 +1684,7 @@ const Tattica = () => {
                   tacticalSettings={tacticalSettings}
                   onEditFormation={() => setActiveTab("lineup")}
                   onEditTactics={() => setActiveTab("tactics")}
-                  onOpenPlayerModal={(p) => setSelectedPlayerModal(p)}
+                  onOpenPlayerModal={(p) => openPlayerProfileInNewTab(p)}
                   onOpenInstructionModal={(slotIdx) => setInstructionSlotIndex(slotIdx)}
                 />
               </TabsContent>
@@ -1885,7 +1887,7 @@ const Tattica = () => {
                                   <div className="flex items-center gap-2 min-w-0 flex-1">
                                     <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
                                     <div
-                                      onClick={() => setSelectedPlayerModal(player)}
+                                      onClick={() => openPlayerProfileInNewTab(player)}
                                       className="w-8 h-8 rounded-lg overflow-hidden border border-border/80 bg-muted/30 shrink-0 cursor-pointer"
                                       title="Vedi dettagli giocatore"
                                     >
@@ -1901,7 +1903,7 @@ const Tattica = () => {
                                     </div>
 
                                     <div
-                                      onClick={() => setSelectedPlayerModal(player)}
+                                      onClick={() => openPlayerProfileInNewTab(player)}
                                       className="min-w-0 flex-1 cursor-pointer"
                                     >
                                       <div className="font-bold text-xs text-foreground truncate group-hover:text-primary transition-colors">
@@ -2216,7 +2218,7 @@ const Tattica = () => {
                                     <Button
                                       size="icon"
                                       variant="ghost"
-                                      onClick={() => setSelectedPlayerModal(occupant)}
+                                      onClick={() => openPlayerProfileInNewTab(occupant)}
                                       className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground shrink-0"
                                       title="Scheda attributi giocatore"
                                     >
@@ -2342,7 +2344,7 @@ const Tattica = () => {
                                   }`}
                               >
                                 <div
-                                  onClick={() => setSelectedPlayerModal(player)}
+                                  onClick={() => openPlayerProfileInNewTab(player)}
                                   className="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer"
                                 >
                                   <span className="text-[10px] font-mono font-bold text-amber-600 dark:text-amber-400 w-5 text-center shrink-0">
@@ -2465,7 +2467,7 @@ const Tattica = () => {
                                     }`}
                                 >
                                   <div
-                                    onClick={() => setSelectedPlayerModal(player)}
+                                    onClick={() => openPlayerProfileInNewTab(player)}
                                     className="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer"
                                   >
                                     <span className="text-[10px] font-mono font-bold text-muted-foreground/80 w-5 text-center shrink-0">
@@ -2787,22 +2789,9 @@ const Tattica = () => {
             }));
           }}
           onNavigateSlot={(nextIdx) => setInstructionSlotIndex(nextIdx)}
-          onOpenPlayerDetails={(p) => setSelectedPlayerModal(p)}
+          onOpenPlayerDetails={(p) => openPlayerProfileInNewTab(p)}
           disabled={loading || isSaving}
         />
-      )}
-
-      {/* Modal Dettaglio Giocatore */}
-      {selectedPlayerModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4"
-          onClick={() => setSelectedPlayerModal(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayerModal}
-            onClose={() => setSelectedPlayerModal(null)}
-          />
-        </div>
       )}
 
       {/* Modale di Verifica e Conferma Schieramento Formazione (Punto #82) */}

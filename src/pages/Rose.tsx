@@ -49,7 +49,7 @@ import {
   ArrowRight,
 Pencil,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   getRoleColor,
   getValueColor,
@@ -64,7 +64,6 @@ import { getTeams } from "@/hooks/use-teams";
 import { getTeamJerseys, TeamJersey } from "@/utils/jerseysConfig";
 import { Player } from "@/types/player";
 import { Team } from "@/types/team";
-import PlayerDetails from "@/components/player/playerDetails";
 import {
   getMarketStatusCode,
   getMarketStatusOption,
@@ -116,6 +115,7 @@ const TEAM_STADIUMS: Record<string, string> = {
 
 const Rose = () => {
   const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const [isEditCoachOpen, setIsEditCoachOpen] = useState(false);
   const [isClubHistoryOpen, setIsClubHistoryOpen] = useState(false);
   const { teams, loading: loadingTeams, refetch: refetchTeams } = getTeams();
@@ -291,7 +291,6 @@ const Rose = () => {
   const [viewLayout, setViewLayout] = useState<"grid" | "table">("grid");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   // Raw players of the selected team
   const rawPlayers: Player[] = currentTeam?.players || [];
@@ -992,7 +991,7 @@ const Rose = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setSelectedPlayer(player)}
+                      onClick={() => navigate(`/giocatore/${player.ID}`)}
                       className="h-7 text-xs font-semibold hover:text-emerald-600 gap-1"
                     >
                       <span>Scheda Completa</span>
@@ -1030,7 +1029,7 @@ const Rose = () => {
                       <tr
                         key={player.ID}
                         className="hover:bg-muted/40 transition-colors group cursor-pointer"
-                        onClick={() => setSelectedPlayer(player)}
+                        onClick={() => navigate(`/giocatore/${player.ID}`)}
                         title={`Clicca per aprire la scheda di ${player.Nome} ${player.Cognome}`}
                       >
                         {/* Kit number */}
@@ -1134,7 +1133,7 @@ const Rose = () => {
                             className="h-7 text-xs font-semibold group-hover:text-emerald-600"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedPlayer(player);
+                              navigate(`/giocatore/${player.ID}`);
                             }}
                           >
                             Dettagli
@@ -1207,18 +1206,6 @@ const Rose = () => {
               />
             </div>
           </div>
-        </div>
-      )}
-
-      {selectedPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4"
-          onClick={() => setSelectedPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-          />
         </div>
       )}
       {currentTeam && (

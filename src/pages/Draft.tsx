@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { createPortal } from "react-dom";
 import Navbar from "@/components/Navbar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +56,6 @@ import { getTeams } from "@/hooks/use-teams";
 import { getStandings } from "@/hooks/use-standings";
 import { getPlayerImage, getRoleColor, getValueColor } from "@/utils/functions";
 import { Player } from "@/types/player";
-import PlayerDetails from "@/components/player/playerDetails";
 import { SerieBStatsPanel } from "@/components/player/SerieBStatsPanel";
 import {
   fetchSerieBPlayerMatches,
@@ -191,24 +189,12 @@ const Draft = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [selectedPlayerItem, setSelectedPlayerItem] = useState<{ id: number; type: "rookie" | "free_agent"; player: Player } | null>(null);
-  const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
   const [teamGoalkeepersMap, setTeamGoalkeepersMap] = useState<Record<string, number>>({});
 
-  // Apertura modale dettagli completi per qualsiasi calciatore (decifrato/svincolato)
-  const handleOpenPlayerDetails = useCallback(async (player: Player) => {
-    if (!player) return;
-    if ((player.VELO === undefined && player.TUFP === undefined) || !player.Squadra) {
-      const { data } = await supabase
-        .from("an_player")
-        .select("*")
-        .eq("ID", Number(player.ID))
-        .maybeSingle();
-      if (data) {
-        setInspectedPlayer(data as Player);
-        return;
-      }
-    }
-    setInspectedPlayer(player);
+  // Apertura scheda unificata in nuova scheda per non interrompere il Draft live
+  const handleOpenPlayerDetails = useCallback((player: Player) => {
+    if (!player?.ID) return;
+    window.open(`/giocatore/${player.ID}`, "_blank", "noopener,noreferrer");
   }, []);
 
   // Watchlist & Autopick State (Punti 6, 7 e 40)
@@ -2576,23 +2562,6 @@ const Draft = () => {
         onClose={() => setAnnouncementPick(null)}
         autoCloseDuration={30000}
       />
-
-      {/* MODAL DETTAGLIO COMPLETO CALCIATORE SVINCOLATO (Punto 40) */}
-      {inspectedPlayer &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-            onClick={() => setInspectedPlayer(null)}
-          >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-7xl flex items-center justify-center">
-              <PlayerDetails
-                currentPlayer={inspectedPlayer}
-                onClose={() => setInspectedPlayer(null)}
-              />
-            </div>
-          </div>,
-          document.body
-        )}
 
       {/* QUICK SCOUTING REPORT MODAL */}
       <Dialog

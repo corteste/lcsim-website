@@ -44,7 +44,6 @@ import { getMarketStatusOption } from "@/types/marketStatus";
 import { EA_FC25_FORMATIONS } from "@/pages/Tattica";
 import { compareFormations } from "@/services/formationComparisonService";
 import { FormationChangesSummary } from "@/components/formation/FormationChangesSummary";
-import PlayerDetails from "@/components/player/playerDetails";
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
 
 function getPlayerCardStats(p: Player) {
@@ -89,7 +88,6 @@ export const OpponentScout: React.FC = () => {
 
   // Selezione giocatore per ispezione
   const [activeTab, setActiveTab] = useState<string>("roster");
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   // Formazioni
   const [selectedFormationIdx, setSelectedFormationIdx] = useState<number>(0);
@@ -485,7 +483,7 @@ export const OpponentScout: React.FC = () => {
                             return (
                               <tr
                                 key={player.ID}
-                                onClick={() => setSelectedPlayer(player)}
+                                onClick={() => navigate(`/giocatore/${player.ID}`)}
                                 className="hover:bg-emerald-500/[0.06] transition-colors group cursor-pointer"
                                 title={`Clicca per visualizzare la scheda tecnica di ${player.Nome} ${player.Cognome}`}
                               >
@@ -694,7 +692,7 @@ export const OpponentScout: React.FC = () => {
                             ? formations[selectedFormationIdx - 1].title
                             : `Formazione #${selectedFormationIdx}`
                         }
-                        onSelectPlayer={setSelectedPlayer}
+                        onSelectPlayer={(p) => navigate(`/giocatore/${p.ID}`)}
                       />
                     )}
 
@@ -775,7 +773,7 @@ export const OpponentScout: React.FC = () => {
                                   top: pos.y,
                                   transform: "translate(-50%, -50%)",
                                 }}
-                                onClick={() => player && setSelectedPlayer(player)}
+                                onClick={() => player && navigate(`/giocatore/${player.ID}`)}
                                 className={`flex flex-col items-center group z-10 ${
                                   player ? "cursor-pointer hover:scale-110 transition-transform" : "cursor-default"
                                 }`}
@@ -862,7 +860,7 @@ export const OpponentScout: React.FC = () => {
                               {currentFormation.bench.map((sub, idx) => (
                                 <div
                                   key={sub.ID || idx}
-                                  onClick={() => setSelectedPlayer(sub)}
+                                  onClick={() => navigate(`/giocatore/${sub.ID}`)}
                                   className="flex items-center justify-between p-2.5 rounded-xl border border-border/70 bg-muted/20 hover:bg-emerald-500/[0.08] transition-all cursor-pointer group"
                                   title={`Clicca per aprire la scheda di ${sub.Nome} ${sub.Cognome}`}
                                 >
@@ -1007,21 +1005,6 @@ export const OpponentScout: React.FC = () => {
           </>
         )}
       </main>
-
-      {/* ========================================================= */}
-      {/* FULL PLAYER DETAILS INSPECTOR MODAL                       */}
-      {/* ========================================================= */}
-      {selectedPlayer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => setSelectedPlayer(null)}
-        >
-          <PlayerDetails
-            currentPlayer={selectedPlayer}
-            onClose={() => setSelectedPlayer(null)}
-          />
-        </div>
-      )}
     </div>
   );
 };

@@ -17,6 +17,7 @@ import Allenamenti from "./pages/Allenamenti";
 import Scouting from "./pages/Scouting";
 import ConfrontoGiocatori from "./pages/ConfrontoGiocatori";
 import ArchivioGiocatori from "./pages/ArchivioGiocatori";
+import PlayerProfile from "./pages/PlayerProfile";
 import ArchivioStagioni from "./pages/ArchivioStagioni";
 import ArchivioStatisticheSquadre from "./pages/ArchivioStatisticheSquadre";
 import HallOfFame from "./pages/HallOfFame";
@@ -82,6 +83,7 @@ const App = () => (
                 <Route path="/archivio/stagioni" element={<ArchivioStagioni />} />
                 <Route path="/archivio/statistiche-squadre" element={<ArchivioStatisticheSquadre />} />
                 <Route path="/archivio/giocatori" element={<ArchivioGiocatori />} />
+                <Route path="/giocatore/:id" element={<PlayerProfile />} />
                 <Route path="/archivio/hall-of-fame" element={<HallOfFame />} />
                 <Route path="/archivio/record" element={<RecordAllTime />} />
                 <Route path="/archivio/wiki" element={<ArchivioWiki />} />
