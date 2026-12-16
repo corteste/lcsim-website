@@ -84,6 +84,7 @@ import {
   removeFromWishlist,
 } from "@/services/draftWishlistService";
 import { DraftWishlistItem } from "@/types/draftWishlist";
+import { getScoutingState } from "@/services/scoutingStateService";
 
 export interface RookieScoutingRecord {
   team_id: string;
@@ -197,6 +198,7 @@ const Scouting = () => {
   const [scoutingMap, setScoutingMap] = useState<Record<number, RookieScoutingRecord>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+  const [isScoutingClosed, setIsScoutingClosed] = useState<boolean>(true);
 
   // Active tab: "single" (Scheda Singolo Rookie), "recap" (Recap Rookie Scoutati) o "autopick" (Graduatoria Draft)
   const [searchParams, setSearchParams] = useSearchParams();
@@ -297,6 +299,44 @@ const Scouting = () => {
       fetchScoutingData(false);
     }
   }, [user, activeTeamId, fetchScoutingData]);
+
+  // Stato Apertura / Chiusura Scouting + Realtime sync
+  useEffect(() => {
+    getScoutingState().then((s) => setIsScoutingClosed(s.isClosed));
+
+    const handleScoutingStateSync = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail) {
+        setIsScoutingClosed(Boolean(detail.isClosed ?? !detail.isOpen));
+      } else {
+        getScoutingState().then((s) => setIsScoutingClosed(s.isClosed));
+      }
+    };
+    window.addEventListener("lcsim-scouting-state-updated", handleScoutingStateSync);
+
+    const channel = supabase
+      .channel("lcsim-scouting-state-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "league_automation_state", filter: "id=eq.scouting_state" },
+        (payload: any) => {
+          let closed = true;
+          const d = payload?.new?.details;
+          if (typeof d?.is_open === "boolean") {
+            closed = !d.is_open;
+          } else if (d?.status) {
+            closed = d.status === "closed";
+          }
+          setIsScoutingClosed(closed);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      window.removeEventListener("lcsim-scouting-state-updated", handleScoutingStateSync);
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   // Caricamento graduatoria draft
   const loadWishlist = useCallback(async () => {
@@ -414,6 +454,13 @@ const Scouting = () => {
     rookie: Player,
     newTier: 1 | 2 | 3 | 5
   ) => {
+    if (isScoutingClosed) {
+      toast.warning(
+        "Il periodo di Scouting è chiuso dall'Amministrazione: non è possibile spendere nuovi gettoni.",
+        { icon: "🔒" }
+      );
+      return;
+    }
     if (!user || !activeTeamId) return;
     const rookieId = Number(rookie.ID);
     const currentTokens = scoutingMap[rookieId]?.tokens_spent ?? 0;
@@ -582,6 +629,28 @@ const Scouting = () => {
 
       <main className="container mx-auto px-4 py-6 space-y-6">
         <AdminTeamSelector />
+
+        {/* BANNER PERIODO DI SCOUTING CHIUSO */}
+        {isScoutingClosed && (
+          <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-in fade-in duration-200">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0">
+                <Lock className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm">Periodo di Scouting Chiuso</span>
+                  <Badge className="bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-1.5 py-0">
+                    Sola Lettura
+                  </Badge>
+                </div>
+                <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                  La finestra di Scouting è attualmente chiusa dall'Amministrazione: non è più possibile spendere nuovi gettoni. Puoi comunque consultare i report già sbloccati, il Recap e gestire la Graduatoria Draft &amp; Autopick.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* MAIN TABS & UNIFIED COMMAND CARD */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
@@ -1095,16 +1164,29 @@ const Scouting = () => {
                               ) : (
                                 <Button
                                   size="sm"
-                                  disabled={!canAfford || saving}
+                                  disabled={isScoutingClosed || !canAfford || saving}
                                   onClick={() =>
                                     handleUpgradeScouting(selectedRookie, tier.tokens)
                                   }
-                                  className="w-full h-8 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                                  className={`w-full h-8 text-xs font-bold gap-1 ${
+                                    isScoutingClosed
+                                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/40 hover:bg-amber-500/20 cursor-not-allowed"
+                                      : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  }`}
                                 >
-                                  <Coins className="h-3.5 w-3.5" />
-                                  {selectedRookieTokens > 0
-                                    ? `Passa a ${tier.tokens}G (+${deltaCost}G)`
-                                    : `Sblocca con ${tier.tokens}G`}
+                                  {isScoutingClosed ? (
+                                    <>
+                                      <Lock className="h-3.5 w-3.5" />
+                                      Scouting Chiuso
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Coins className="h-3.5 w-3.5" />
+                                      {selectedRookieTokens > 0
+                                        ? `Passa a ${tier.tokens}G (+${deltaCost}G)`
+                                        : `Sblocca con ${tier.tokens}G`}
+                                    </>
+                                  )}
                                 </Button>
                               )}
                             </div>
@@ -1749,11 +1831,20 @@ const Scouting = () => {
                                 <Button
                                   key={nt.tokens}
                                   size="sm"
-                                  disabled={remainingTokens < diff || saving}
+                                  disabled={isScoutingClosed || remainingTokens < diff || saving}
                                   onClick={() => handleUpgradeScouting(r, nt.tokens)}
-                                  className="h-7 px-2 text-[11px] font-mono bg-emerald-600 hover:bg-emerald-700 text-white"
-                                  title={`Passa a ${nt.tokens} gettoni (+${diff}G dal budget)`}
+                                  className={`h-7 px-2 text-[11px] font-mono ${
+                                    isScoutingClosed
+                                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/40 cursor-not-allowed"
+                                      : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  }`}
+                                  title={
+                                    isScoutingClosed
+                                      ? "Periodo di Scouting chiuso"
+                                      : `Passa a ${nt.tokens} gettoni (+${diff}G dal budget)`
+                                  }
                                 >
+                                  {isScoutingClosed && <Lock className="h-3 w-3 mr-1" />}
                                   →{nt.tokens}G (+{diff})
                                 </Button>
                               );

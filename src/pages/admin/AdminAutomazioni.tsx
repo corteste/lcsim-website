@@ -47,10 +47,11 @@ import { MatchYoutubeManagerCard } from "@/components/admin/MatchYoutubeManagerC
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCutsComplianceReport, executeOfficialCutsRpc } from "@/services/cutsService";
 import { generatePressQuestionsForMatchday, generateRandomMarketRumors } from "@/services/aiJournalistService";
-import { Newspaper, Mic2, Flame, Camera, Trophy, TrendingDown, UserCheck, Pencil, CalendarDays } from "lucide-react";
+import { Newspaper, Mic2, Flame, Camera, Trophy, TrendingDown, UserCheck, Pencil, CalendarDays, Compass } from "lucide-react";
 import { EditCoachModal } from "@/components/team/EditCoachModal";
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
 import { getDraftState, setDraftState, DraftState } from "@/services/draftStateService";
+import { getScoutingState, setScoutingState, ScoutingState } from "@/services/scoutingStateService";
 import { fetchBugReports, updateBugReportStatus, BugReport, BUG_CATEGORIES } from "@/services/bugReportService";
 
 interface AutomationStateItem {
@@ -161,6 +162,10 @@ export default function AdminAutomazioni() {
   const [draftState, setDraftStateData] = useState<DraftState | null>(null);
   const [isTogglingDraftState, setIsTogglingDraftState] = useState(false);
 
+  // Scouting State (Aperto / Chiuso)
+  const [scoutingState, setScoutingStateData] = useState<ScoutingState | null>(null);
+  const [isTogglingScoutingState, setIsTogglingScoutingState] = useState(false);
+
   // Bug Reports State
   const [bugReports, setBugReports] = useState<BugReport[]>([]);
   const [isLoadingBugReports, setIsLoadingBugReports] = useState(false);
@@ -201,6 +206,13 @@ export default function AdminAutomazioni() {
     }
 
     try {
+      const ss = await getScoutingState();
+      setScoutingStateData(ss);
+    } catch (e) {
+      console.warn("Error loading scouting state:", e);
+    }
+
+    try {
       setIsLoadingBugReports(true);
       const reports = await fetchBugReports("all");
       setBugReports(reports);
@@ -218,12 +230,16 @@ export default function AdminAutomazioni() {
     const handleDraftStateUpdate = () => {
       getDraftState().then(setDraftStateData);
     };
+    const handleScoutingStateUpdate = () => {
+      getScoutingState().then(setScoutingStateData);
+    };
     const handleBugReportsUpdate = () => {
       fetchBugReports("all").then(setBugReports);
     };
 
     window.addEventListener("lcsim-draft-state-updated", handleDraftStateUpdate);
     window.addEventListener("lcsim-test-mode-updated", handleDraftStateUpdate);
+    window.addEventListener("lcsim-scouting-state-updated", handleScoutingStateUpdate);
     window.addEventListener("lcsim-bug-report-created", handleBugReportsUpdate);
     window.addEventListener("lcsim-bug-report-updated", handleBugReportsUpdate);
 
@@ -235,6 +251,7 @@ export default function AdminAutomazioni() {
         () => {
           loadAutomationStates();
           getDraftState().then(setDraftStateData);
+          getScoutingState().then(setScoutingStateData);
         }
       )
       .on(
@@ -249,6 +266,7 @@ export default function AdminAutomazioni() {
     return () => {
       window.removeEventListener("lcsim-draft-state-updated", handleDraftStateUpdate);
       window.removeEventListener("lcsim-test-mode-updated", handleDraftStateUpdate);
+      window.removeEventListener("lcsim-scouting-state-updated", handleScoutingStateUpdate);
       window.removeEventListener("lcsim-bug-report-created", handleBugReportsUpdate);
       window.removeEventListener("lcsim-bug-report-updated", handleBugReportsUpdate);
       supabase.removeChannel(channel);
@@ -282,6 +300,36 @@ export default function AdminAutomazioni() {
       toast.error(err.message || "Errore durante il cambio di stato del draft");
     } finally {
       setIsTogglingDraftState(false);
+    }
+  };
+
+  const handleToggleScoutingState = async () => {
+    const nextIsOpen = !scoutingState?.isOpen;
+    setIsTogglingScoutingState(true);
+    try {
+      const author = user?.name || user?.team || "Super Admin";
+      const res = await setScoutingState(nextIsOpen, author);
+      if (!res.success) {
+        throw new Error(res.error || "Errore aggiornamento stato scouting");
+      }
+      if (res.state) {
+        setScoutingStateData(res.state);
+      }
+      if (nextIsOpen) {
+        toast.success(
+          "SCOUTING APERTO: i manager possono ora investire gettoni per sbloccare i report rookie.",
+          { icon: "🧭", duration: 5000 }
+        );
+      } else {
+        toast.warning(
+          "SCOUTING CHIUSO: la spesa di nuovi gettoni è bloccata per tutte le squadre (report già sbloccati, Recap e Graduatoria restano consultabili).",
+          { icon: "🔒", duration: 5000 }
+        );
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Errore durante il cambio di stato dello scouting");
+    } finally {
+      setIsTogglingScoutingState(false);
     }
   };
 
@@ -1527,6 +1575,110 @@ export default function AdminAutomazioni() {
               </span>
               <span className="font-semibold text-foreground truncate max-w-[200px]">
                 {formatLastRun(draftState?.lastRunAt, draftState?.lastRunBy)}
+              </span>
+            </div>
+          </Card>
+
+          {/* CARD 12: APERTURA / CHIUSURA SCOUTING */}
+          <Card className={`overflow-hidden border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
+            scoutingState?.isClosed
+              ? "border-amber-500/60 bg-gradient-to-br from-card via-card/95 to-amber-500/10 shadow-amber-500/10"
+              : "border-emerald-500/60 bg-gradient-to-br from-card via-card/95 to-emerald-500/10 shadow-emerald-500/10"
+          }`}>
+            <div>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between mb-2">
+                  <Badge
+                    variant={scoutingState?.isClosed ? "outline" : "default"}
+                    className={
+                      scoutingState?.isClosed
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 font-black uppercase tracking-wider text-[10px] flex items-center gap-1 shadow-xs"
+                        : "bg-emerald-600 text-white font-black uppercase tracking-wider text-[10px] flex items-center gap-1 shadow-xs"
+                    }
+                  >
+                    {scoutingState?.isClosed ? (
+                      <>
+                        <Lock className="h-3 w-3" />
+                        Scouting Chiuso
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="h-3 w-3" />
+                        Scouting Aperto
+                      </>
+                    )}
+                  </Badge>
+                  {scoutingState?.isClosed ? (
+                    <Lock className="h-6 w-6 text-amber-500" />
+                  ) : (
+                    <Compass className="h-6 w-6 text-emerald-500" />
+                  )}
+                </div>
+                <CardTitle className="text-xl font-black">Apertura / Chiusura Scouting</CardTitle>
+                <CardDescription className="text-xs">
+                  Controlla il periodo di investimento gettoni nello Scouting Rookie. Quando chiuso, la spesa di nuovi gettoni è bloccata per tutte le squadre, mentre report già sbloccati, Recap e Graduatoria Draft restano consultabili.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-3">
+                <div className="p-3 rounded-xl bg-muted/30 border border-border/60 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-[11px]">Spesa Gettoni Scouting:</span>
+                    <span className={`font-mono font-bold text-[11px] ${scoutingState?.isClosed ? "text-amber-500 font-black" : "text-emerald-500 font-black"}`}>
+                      {scoutingState?.isClosed ? "🔒 Bloccata (Scouting Chiuso)" : "✅ Abilitata (Scouting Aperto)"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-[11px]">Report Sbloccati &amp; Recap:</span>
+                    <span className="font-mono font-bold text-[11px] text-emerald-500">
+                      ✅ Sempre Consultabili
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-[11px]">Graduatoria Draft &amp; Autopick:</span>
+                    <span className="font-mono font-bold text-[11px] text-emerald-500">
+                      ✅ Sempre Attiva
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleToggleScoutingState}
+                  disabled={isTogglingScoutingState}
+                  className={`w-full font-bold gap-2 text-xs py-2.5 transition-all shadow-sm ${
+                    scoutingState?.isClosed
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
+                      : "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
+                  }`}
+                >
+                  {isTogglingScoutingState ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Aggiornamento in corso...
+                    </>
+                  ) : scoutingState?.isClosed ? (
+                    <>
+                      <Unlock className="h-4 w-4" />
+                      Apri Scouting
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      Chiudi Scouting
+                    </>
+                  )}
+                </Button>
+              </CardContent>
+            </div>
+
+            {/* Timestamp Footer */}
+            <div className="px-6 py-2.5 bg-muted/30 border-t border-border/60 text-[11px] flex items-center justify-between text-muted-foreground font-mono">
+              <span className="flex items-center gap-1.5 font-sans">
+                <Clock className="h-3.5 w-3.5 text-amber-500" />
+                Ultima modifica:
+              </span>
+              <span className="font-semibold text-foreground truncate max-w-[200px]">
+                {formatLastRun(scoutingState?.lastRunAt, scoutingState?.lastRunBy)}
               </span>
             </div>
           </Card>

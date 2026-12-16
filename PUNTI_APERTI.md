@@ -1872,3 +1872,12 @@ Evoluzione del Banner Globale in Cima al Sito (sotto la Navbar):
      - Rilevare automaticamente il capitano di giornata dallo snapshot formazione (`team_lineup_snapshots.tactical_settings->'setPieces'->>'capitano'`, con fallback su `an_team_tactic` / selettore Admin nel modale referto) verificando `MINUTI > 0`, aggiornando `an_player_career_seasons.presenze_capitano` e sommando in `view_player_career_summary` i dati S1–S10 (`an_captain_leaderboards`) con quelli delle stagioni successive.
   3. **Palmarès & Trofei (`team_trophies` & `player_awards`)**:
      - Automatizzare a fine stagione (es. bottone/RPC Admin di chiusura stagione) il calcolo e l'inserimento di **Scudetti**, **Capocannoniere**, **Assist-man**, **Guanto d'Oro** e **MVP** dalle classifiche e statistiche stagionali ufficiali, affiancato da un form rapido per **Supercoppa** / premi playoff.
+
+---
+
+## 📌 90. Sezione Note nella Pagina Tattica
+- **Stato**: 🟡 Da Progettare / In Backlog
+- **Priorità**: Media
+- **Moduli & Tabelle coinvolte**: `src/pages/Tattica.tsx`, `an_team_tactic`, `team_formation_history`
+- **Descrizione**:
+  - Inserire una sezione dedicata alle note nella pagina `/mia-squadra/tattica` per consentire ai manager di annotare indicazioni o promemoria tattici (da definire modalità di salvataggio e visibilità prima dell'implementazione).
