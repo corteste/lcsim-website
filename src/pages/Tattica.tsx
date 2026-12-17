@@ -42,7 +42,7 @@ import {
   getNextMatchWeek,
   PlayerDisciplinaryStatus,
 } from "@/services/disciplineService";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/supabaseClient";
 import { PLAYER_TABLE, TEAM_TACTIC_TABLE } from "../constants/App";
@@ -752,13 +752,25 @@ const Tattica = () => {
   const [disciplinaryMap, setDisciplinaryMap] = useState<Record<number, PlayerDisciplinaryStatus>>({});
   const [targetMatchWeek, setTargetMatchWeek] = useState<number>(1);
 
-  const handleDeadlineStatusChange = (
-    isExpired: boolean,
-    deadline: LeagueDeadline | null
-  ) => {
-    setActiveDeadline(deadline);
-    setIsDeadlineClosed(isExpired || Boolean(deadline?.is_force_closed));
-  };
+  const handleDeadlineStatusChange = useCallback(
+    (isExpired: boolean, deadline: LeagueDeadline | null) => {
+      setActiveDeadline((prev) => {
+        if (
+          prev?.id === deadline?.id &&
+          prev?.deadline === deadline?.deadline &&
+          prev?.is_force_closed === deadline?.is_force_closed &&
+          prev?.week === deadline?.week &&
+          prev?.stag === deadline?.stag
+        ) {
+          return prev;
+        }
+        return deadline;
+      });
+      const nextClosed = isExpired || Boolean(deadline?.is_force_closed);
+      setIsDeadlineClosed((prev) => (prev === nextClosed ? prev : nextClosed));
+    },
+    []
+  );
 
   // Risoluzione targetMatchWeek per la prossima giornata da disputare
   useEffect(() => {

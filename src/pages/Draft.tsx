@@ -269,7 +269,16 @@ const Draft = () => {
     return teamMap.get(activeUserTeamId) ?? null;
   }, [activeUserTeamId, teamMap]);
 
+  const draftFetchInFlightRef = useRef(false);
+  const draftFetchQueuedRef = useRef(false);
+  const fetchDraftDataRef = useRef<(silent?: boolean) => Promise<void>>(async () => {});
+
   const fetchDraftData = useCallback(async (silent = false) => {
+    if (silent && draftFetchInFlightRef.current) {
+      draftFetchQueuedRef.current = true;
+      return;
+    }
+    draftFetchInFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
       const rookiesQuery = activeUserTeamId
@@ -336,9 +345,16 @@ const Draft = () => {
       console.error("Errore caricamento Draft:", err);
       toast.error("Errore nel caricamento dei dati del Draft");
     } finally {
+      draftFetchInFlightRef.current = false;
       if (!silent) setLoading(false);
+      if (draftFetchQueuedRef.current) {
+        draftFetchQueuedRef.current = false;
+        void fetchDraftDataRef.current(true);
+      }
     }
   }, [activeUserTeamId]);
+
+  fetchDraftDataRef.current = fetchDraftData;
 
   useEffect(() => {
     fetchDraftData();
@@ -543,7 +559,14 @@ const Draft = () => {
     [rookies, teamMap]
   );
 
-  // Supabase Realtime: aggiornamento automatico della Draft Board per tutti gli utenti connessi
+  const loadWishlistRef = useRef(loadWishlist);
+  loadWishlistRef.current = loadWishlist;
+  const loadAutopickSettingsRef = useRef(loadAutopickSettings);
+  loadAutopickSettingsRef.current = loadAutopickSettings;
+  const triggerPickAnnouncementRef = useRef(triggerPickAnnouncement);
+  triggerPickAnnouncementRef.current = triggerPickAnnouncement;
+
+  // Supabase Realtime: aggiornamento automatico della Draft Board con debounce + jitter
   useEffect(() => {
     // Caricamento iniziale stato Apertura / Chiusura Draft
     getDraftState().then((s) => setIsDraftClosed(s.isClosed));
@@ -554,6 +577,28 @@ const Draft = () => {
     };
     window.addEventListener("lcsim-draft-state-updated", handleDraftStateSync);
     window.addEventListener("lcsim-test-mode-updated", handleDraftStateSync);
+
+    let refreshTimer: number | null = null;
+    let pendingIncludeExtras = false;
+
+    const scheduleRealtimeRefresh = (includeExtras: boolean) => {
+      if (includeExtras) {
+        pendingIncludeExtras = true;
+      }
+      if (refreshTimer !== null) return;
+
+      const delayMs = 400 + Math.floor(Math.random() * 600);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        const runExtras = pendingIncludeExtras;
+        pendingIncludeExtras = false;
+        void fetchDraftDataRef.current(true);
+        if (runExtras) {
+          void loadWishlistRef.current();
+          void loadAutopickSettingsRef.current();
+        }
+      }, delayMs);
+    };
 
     const channel = supabase
       .channel("lcsim-draft-board-realtime")
@@ -568,7 +613,7 @@ const Draft = () => {
             const newPid = newRow?.player_id || newRow?.rookie_id;
             const oldPid = oldRow?.player_id || oldRow?.rookie_id;
             if (newPid && (!oldPid || oldPid !== newPid)) {
-              triggerPickAnnouncement(
+              void triggerPickAnnouncementRef.current(
                 newRow.pick_overall,
                 newRow.round,
                 newRow.team_id,
@@ -577,17 +622,15 @@ const Draft = () => {
             }
           }
 
-          // Aggiorna istantaneamente la draft board e liste collegate per tutti i client
-          fetchDraftData(true);
-          loadWishlist();
-          loadAutopickSettings();
+          // Accorpa gli aggiornamenti Realtime con debounce + jitter per evitare raffiche simultanee
+          scheduleRealtimeRefresh(true);
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: ROOKIE_TABLE },
         () => {
-          fetchDraftData(true);
+          scheduleRealtimeRefresh(false);
         }
       )
       .on(
@@ -609,11 +652,14 @@ const Draft = () => {
       .subscribe();
 
     return () => {
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
       supabase.removeChannel(channel);
       window.removeEventListener("lcsim-draft-state-updated", handleDraftStateSync);
       window.removeEventListener("lcsim-test-mode-updated", handleDraftStateSync);
     };
-  }, [fetchDraftData, loadWishlist, loadAutopickSettings, triggerPickAnnouncement]);
+  }, []);
 
   // Esecuzione Autopick (Punto 7)
   const handleTriggerAutopick = async (targetPick?: DraftPickRow | null) => {
