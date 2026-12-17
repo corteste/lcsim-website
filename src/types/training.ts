@@ -609,6 +609,8 @@ export function calculateSpecializationsCost(
   }
 
   const baseSpec = parsePlayerSpecializations(basePlayer);
+  const cleanRoleName = (r: string | null | undefined) =>
+    r ? r.replace(/\+\+$/, "").replace(/\+$/, "").trim() : null;
   let roleCost = 0;
   let traitCost = 0;
   const roleBreakdown: string[] = [];
@@ -616,7 +618,11 @@ export function calculateSpecializationsCost(
 
   // 1. RUOLO PRINCIPALE
   const roleChanged = draft.posiz !== baseSpec.posiz;
-  const baseHadPlusPlus = Boolean(baseSpec.role1?.endsWith("++") || baseSpec.role2?.endsWith("++"));
+  const baseHadPlusPlus = Boolean(
+    baseSpec.role1?.endsWith("++") ||
+    baseSpec.role2?.endsWith("++") ||
+    baseSpec.role3?.endsWith("++")
+  );
   if (roleChanged) {
     const cost = isRoleChangeDiscounted ? (TRAINING_COSTS.ROLE_CHANGE / 2) : TRAINING_COSTS.ROLE_CHANGE;
     roleCost += cost;
@@ -692,12 +698,41 @@ export function calculateSpecializationsCost(
       roleBreakdown.push(`Cambio Ruolo+ (${baseR2} → ${draftR2}): +${TRAINING_COSTS.ROLE_PLUS_SWAP} XP`);
     }
 
-    // Upgrade ++
-    const baseHadPlusPlus = (baseR1?.endsWith("++") || baseR2?.endsWith("++")) ?? false;
-    const draftHasPlusPlus = (draftR1?.endsWith("++") || draftR2?.endsWith("++")) ?? false;
-    if (draftHasPlusPlus && !baseHadPlusPlus) {
-      roleCost += TRAINING_COSTS.ROLE_PLUSPLUS;
-      roleBreakdown.push(`Upgrade a Ruolo++: +${TRAINING_COSTS.ROLE_PLUSPLUS} XP`);
+    // Upgrade / Spostamento ++ su qualsiasi slot (1, 2 o 3)
+    const basePlusPlusSlot: 1 | 2 | 3 | null =
+      baseSpec.role1?.endsWith("++") ? 1 :
+      baseSpec.role2?.endsWith("++") ? 2 :
+      baseSpec.role3?.endsWith("++") ? 3 : null;
+    const basePlusPlusRole =
+      basePlusPlusSlot === 1 ? baseSpec.role1 :
+      basePlusPlusSlot === 2 ? baseSpec.role2 :
+      basePlusPlusSlot === 3 ? baseSpec.role3 : null;
+    const basePlusPlusClean = cleanRoleName(basePlusPlusRole);
+
+    const draftPlusPlusSlot: 1 | 2 | 3 | null =
+      draft.role1?.endsWith("++") ? 1 :
+      draft.role2?.endsWith("++") ? 2 :
+      draft.role3?.endsWith("++") ? 3 : null;
+    const draftPlusPlusRole =
+      draftPlusPlusSlot === 1 ? draft.role1 :
+      draftPlusPlusSlot === 2 ? draft.role2 :
+      draftPlusPlusSlot === 3 ? draft.role3 : null;
+    const draftPlusPlusClean = cleanRoleName(draftPlusPlusRole);
+
+    if (draftPlusPlusSlot !== null) {
+      const isSameAsBasePlusPlus =
+        basePlusPlusSlot === draftPlusPlusSlot &&
+        basePlusPlusClean === draftPlusPlusClean &&
+        (draftPlusPlusSlot !== 3 || draft.preferredPosition2 === baseSpec.preferredPosition2);
+
+      if (!isSameAsBasePlusPlus) {
+        roleCost += TRAINING_COSTS.ROLE_PLUSPLUS;
+        if (basePlusPlusSlot !== null) {
+          roleBreakdown.push(`Spostamento/Upgrade a Ruolo++ (${draftPlusPlusRole}): +${TRAINING_COSTS.ROLE_PLUSPLUS} XP`);
+        } else {
+          roleBreakdown.push(`Upgrade a Ruolo++ (${draftPlusPlusRole}): +${TRAINING_COSTS.ROLE_PLUSPLUS} XP`);
+        }
+      }
     }
   }
 
@@ -714,7 +749,7 @@ export function calculateSpecializationsCost(
       roleBreakdown.push(
         `Seconda Posizione ${draftPos2}${subRoleLabel}: +${TRAINING_COSTS.SECOND_POSITION_PACKAGE} XP`
       );
-      if (draftR3?.endsWith("++") && !baseHadPlusPlus) {
+      if (roleChanged && draftR3?.endsWith("++")) {
         roleCost += TRAINING_COSTS.ROLE_PLUSPLUS;
         roleBreakdown.push(`Upgrade Ruolo+ Seconda Posizione a ++: +${TRAINING_COSTS.ROLE_PLUSPLUS} XP`);
       }
@@ -722,8 +757,8 @@ export function calculateSpecializationsCost(
       roleBreakdown.push(`Seconda Posizione rimossa`);
     }
   } else if (draftPos2 && basePos2) {
-    const baseR3Clean = baseR3 ? baseR3.replace(/\+\+$/, "").replace(/\+$/, "").trim() : null;
-    const draftR3Clean = draftR3 ? draftR3.replace(/\+\+$/, "").replace(/\+$/, "").trim() : null;
+    const baseR3Clean = cleanRoleName(baseR3);
+    const draftR3Clean = cleanRoleName(draftR3);
 
     if (!baseR3 && draftR3) {
       roleBreakdown.push(`Ruolo+ Seconda Posizione (${draftR3}): Incluso`);
@@ -732,7 +767,8 @@ export function calculateSpecializationsCost(
       roleBreakdown.push(`Cambio Ruolo+ Seconda Posizione (${baseR3} → ${draftR3}): +${TRAINING_COSTS.ROLE_PLUS_SWAP} XP`);
     }
 
-    if (draftR3?.endsWith("++") && !baseR3?.endsWith("++") && !baseHadPlusPlus) {
+    const isSameBaseR3PlusPlus = Boolean(baseR3?.endsWith("++")) && baseR3Clean === draftR3Clean;
+    if (roleChanged && draftR3?.endsWith("++") && !isSameBaseR3PlusPlus) {
       roleCost += TRAINING_COSTS.ROLE_PLUSPLUS;
       roleBreakdown.push(`Upgrade Ruolo+ Seconda Posizione a ++: +${TRAINING_COSTS.ROLE_PLUSPLUS} XP`);
     }

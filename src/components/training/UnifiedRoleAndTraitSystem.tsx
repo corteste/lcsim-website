@@ -376,28 +376,48 @@ export default function UnifiedRoleAndTraitSystem({
       else onDraftChange({ ...draft, role3: downgraded });
       toast.info(`Ruolo impostato a ${downgraded}`);
     } else {
-      // Check if any other slot has ++
-      const otherSlotsHavePlusPlus = [
-        slot !== 1 && draft.role1,
-        slot !== 2 && draft.role2,
-        slot !== 3 && draft.role3,
-      ].some((r) => r && typeof r === "string" && r.endsWith("++"));
-
-      if (otherSlotsHavePlusPlus) {
-        toast.error("È consentito al massimo 1 Ruolo++ per giocatore!");
-        return;
-      }
-
-      if (xpAvailable < TRAINING_COSTS.ROLE_PLUSPLUS) {
-        toast.error(`XP insufficienti! Servono ${TRAINING_COSTS.ROLE_PLUSPLUS} XP.`);
-        return;
-      }
-
       const upgraded = current.replace(/\+$/, "++");
-      if (slot === 1) onDraftChange({ ...draft, role1: upgraded });
-      else if (slot === 2) onDraftChange({ ...draft, role2: upgraded });
-      else onDraftChange({ ...draft, role3: upgraded });
-      toast.success(`Ruolo promosso a ${upgraded}! (+${TRAINING_COSTS.ROLE_PLUSPLUS} XP)`);
+      const downgradedFrom: string[] = [];
+
+      const downgradeIfPlusPlus = (r: string | null | undefined): string | null | undefined => {
+        if (r && r.endsWith("++")) {
+          const downgraded = r.replace(/\+\+$/, "+");
+          downgradedFrom.push(downgraded);
+          return downgraded;
+        }
+        return r;
+      };
+
+      const nextDraft: PlayerSpecializationDraft = {
+        ...draft,
+        role1: slot === 1 ? upgraded : downgradeIfPlusPlus(draft.role1) ?? null,
+        role2: slot === 2 ? upgraded : downgradeIfPlusPlus(draft.role2) ?? null,
+        role3: slot === 3 ? upgraded : downgradeIfPlusPlus(draft.role3),
+      };
+
+      const nextTotalCost = calculateSpecializationsCost(
+        player,
+        nextDraft,
+        postOverall,
+        isDraftRoleDiscounted
+      ).totalCost;
+      const xpDelta = nextTotalCost - costSummary.totalCost;
+
+      if (xpDelta > 0 && xpAvailable < xpDelta) {
+        toast.error(`XP insufficienti! Servono ${xpDelta} XP.`);
+        return;
+      }
+
+      onDraftChange(nextDraft);
+
+      const costSuffix = xpDelta > 0 ? ` (+${xpDelta} XP)` : "";
+      if (downgradedFrom.length > 0) {
+        toast.success(
+          `Ruolo promosso a ${upgraded}${costSuffix} — ${downgradedFrom.join(", ")} impostato a Ruolo+.`
+        );
+      } else {
+        toast.success(`Ruolo promosso a ${upgraded}!${costSuffix}`);
+      }
     }
   };
 
