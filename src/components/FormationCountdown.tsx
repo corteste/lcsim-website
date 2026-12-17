@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Clock,
   AlertTriangle,
@@ -77,30 +77,43 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
   const [editDescription, setEditDescription] = useState<string>("");
   const [isSavingAdmin, setIsSavingAdmin] = useState(false);
 
+  // Mantieni il callback aggiornato senza ri-sottoscrivere il canale Realtime
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
+  const lastReportedStatusRef = useRef<string | null>(null);
+
+  const reportStatusIfChanged = useCallback((isExpired: boolean, d: LeagueDeadline | null) => {
+    const key = `${isExpired}|${d?.id ?? ""}|${d?.deadline ?? ""}|${d?.is_force_closed ?? false}|${d?.week ?? ""}|${d?.stag ?? ""}`;
+    if (lastReportedStatusRef.current === key) return;
+    lastReportedStatusRef.current = key;
+    onStatusChangeRef.current?.(isExpired, d);
+  }, []);
+
   // Caricamento della deadline attiva
-  const loadDeadline = useCallback(async () => {
-    const d = await fetchActiveDeadline();
+  const loadDeadline = useCallback(async (forceRefresh = false) => {
+    const d = await fetchActiveDeadline(forceRefresh);
     setActiveDeadline(d);
     if (d) {
       const state = calculateCountdown(d.deadline, d.is_force_closed);
       setCountdown(state);
-      onStatusChange?.(state.isExpired, d);
+      reportStatusIfChanged(state.isExpired, d);
     } else {
-      onStatusChange?.(false, null);
+      reportStatusIfChanged(false, null);
     }
-  }, [onStatusChange]);
+  }, [reportStatusIfChanged]);
 
   useEffect(() => {
-    loadDeadline();
+    void loadDeadline(false);
 
-    // Sottoscrizione Realtime
+    // Canale univoco per istanza per evitare che l'unmount di una pagina chiuda il listener di altre viste
+    const channelName = `lcsim-deadlines-realtime-${Math.random().toString(36).slice(2, 8)}`;
     const channel = supabase
-      .channel("lcsim-deadlines-realtime")
+      .channel(channelName)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "league_deadlines" },
         () => {
-          loadDeadline();
+          void loadDeadline(true);
         }
       )
       .subscribe();
@@ -117,11 +130,11 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
     const interval = setInterval(() => {
       const state = calculateCountdown(activeDeadline.deadline, activeDeadline.is_force_closed);
       setCountdown(state);
-      onStatusChange?.(state.isExpired, activeDeadline);
+      reportStatusIfChanged(state.isExpired, activeDeadline);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [activeDeadline, onStatusChange]);
+  }, [activeDeadline, reportStatusIfChanged]);
 
   // Gestione apertura modale Admin
   const handleOpenAdminModal = () => {

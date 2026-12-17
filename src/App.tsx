@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -36,8 +37,23 @@ import { ScheduleProvider } from "./context/ScheduleContext";
 import { AuthProvider } from "./context/AuthContext";
 import { HolidayPopup } from "./components/HolidayPopup";
 import { queryClient } from "@/queryClient";
+import {
+  preloadPlayerImageIds,
+  subscribePlayerImageManifest,
+} from "@/services/playerImageService";
 
-const App = () => (
+const App = () => {
+  const [, setImageManifestVersion] = useState(0);
+
+  useEffect(() => {
+    const unsubscribe = subscribePlayerImageManifest(() => {
+      setImageManifestVersion((v) => v + 1);
+    });
+    void preloadPlayerImageIds();
+    return unsubscribe;
+  }, []);
+
+  return (
   <AuthProvider>
     <QueryClientProvider client={queryClient}>
       <ScheduleProvider>
@@ -96,6 +112,7 @@ const App = () => (
       </ScheduleProvider>
     </QueryClientProvider>
   </AuthProvider>
-);
+  );
+};
 
 export default App;

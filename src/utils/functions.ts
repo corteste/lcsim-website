@@ -1,4 +1,5 @@
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
+import { resolvePlayerImageUrl } from "@/services/playerImageService";
 
 export const LCSIM_LOGO = `${SUPABASE_STORAGE_URL}/images/LCSIM_Logo.png`;
 export const LCSIM_LOGO_SMALL = `${SUPABASE_STORAGE_URL}/images/LCSIM_Logo_SMALL.png`;
@@ -205,8 +206,8 @@ export const getWeatherIcon = (weather: string) => {
  */
 
 export const getPlayerImage = (id: number) => {
-  return `${SUPABASE_STORAGE_URL}/images/players/p${id}.png`;
-}
+  return resolvePlayerImageUrl(id);
+};
 
 export const getTeamBackground = (team: string) => {
   switch (team) {
