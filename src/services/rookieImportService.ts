@@ -186,6 +186,13 @@ export function decodePosition(code: number | null | undefined): string {
   return EA_POSITIONS[Number(code)] || 'CC';
 }
 
+export function decodeOptionalPosition(code: number | null | undefined): string | null {
+  if (code === null || code === undefined) return null;
+  const num = Number(code);
+  if (Number.isNaN(num) || num < 0) return null;
+  return EA_POSITIONS[num] ?? null;
+}
+
 export function decodeNationality(code: number | null | undefined): string {
   if (code === null || code === undefined) return 'ITA';
   return EA_NATIONALITIES[Number(code)] || String(code);
@@ -384,7 +391,15 @@ export function parseRookieMasterFile(content: string): {
 
     const rowObj: Record<string, number> = {};
     headers.forEach((h, idx) => {
-      const val = Number(cols[idx]);
+      const raw = cols[idx];
+      if (
+        (h === 'preferredposition2' || h === 'preferredposition3' || h === 'preferredposition4') &&
+        (raw === undefined || raw === '')
+      ) {
+        rowObj[h] = -1;
+        return;
+      }
+      const val = Number(raw);
       rowObj[h] = isNaN(val) ? 0 : val;
     });
 
@@ -552,9 +567,9 @@ export function previewRookieImport(
       Altezza: Number(eaRow.height) || 180,
       Peso: Number(eaRow.weight) || 75,
       Posiz: posiz,
-      PreferredPosition2: decodePosition(eaRow.preferredposition2),
-      PreferredPosition3: decodePosition(eaRow.preferredposition3),
-      PreferredPosition4: decodePosition(eaRow.preferredposition4),
+      PreferredPosition2: decodeOptionalPosition(eaRow.preferredposition2),
+      PreferredPosition3: decodeOptionalPosition(eaRow.preferredposition3),
+      PreferredPosition4: decodeOptionalPosition(eaRow.preferredposition4),
       Piede: piede,
       PiedeDebole: piedeDebole,
       Squadra: an.squadra,
