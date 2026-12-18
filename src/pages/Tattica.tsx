@@ -36,13 +36,14 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Ban,
+  StickyNote,
 } from "lucide-react";
 import {
   fetchTeamDisciplinaryStatus,
   getNextMatchWeek,
   PlayerDisciplinaryStatus,
 } from "@/services/disciplineService";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/supabaseClient";
 import { PLAYER_TABLE, TEAM_TACTIC_TABLE } from "../constants/App";
@@ -56,6 +57,7 @@ import { FormationCountdown } from "@/components/FormationCountdown";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TacticsOverviewTab } from "@/components/tactics/TacticsOverviewTab";
 import { TacticsEditorTab } from "@/components/tactics/TacticsEditorTab";
+import { TacticsNotesTab, NotesSaveStatus } from "@/components/tactics/TacticsNotesTab";
 import { validateFormationLineup, FormationValidationResult } from "@/utils/formationValidation";
 import { FormationValidationModal } from "@/components/tactics/FormationValidationModal";
 import { TeamTacticsCard } from "@/components/tactics/TeamTacticsCard";
@@ -67,6 +69,8 @@ import {
   FC25_ROLES_BY_POSITION,
   evaluateRoleFit,
   RoleFit,
+  TacticalNote,
+  sanitizeCoachNotes,
 } from "@/types/tactics";
 import { SlidersHorizontal } from "lucide-react";
 import { LeagueDeadline } from "@/types/deadlines";
@@ -738,8 +742,21 @@ const Tattica = () => {
     getDefaultTacticalSettings(EA_FC25_FORMATIONS[0].positions)
   );
 
-  // Tab attiva (overview: Panoramica Titolari | lineup: Schiera Formazione | tactics: Tattiche & Istruzioni)
+  // Tab attiva (overview: Panoramica Titolari | lineup: Schiera Formazione | tactics: Tattiche & Istruzioni | notes: Note)
   const [activeTab, setActiveTab] = useState<string>("overview");
+
+  // Note tattiche dell'allenatore (multi-nota con autosalvataggio su Supabase)
+  const [coachNotes, setCoachNotes] = useState<TacticalNote[]>([]);
+  const [notesSaveStatus, setNotesSaveStatus] = useState<NotesSaveStatus>("idle");
+  const [notesLastSavedAt, setNotesLastSavedAt] = useState<string | null>(null);
+  const isNotesHydratedRef = useRef<boolean>(false);
+  const lastPersistedNotesJsonRef = useRef<string>("[]");
+  const currentTeamRef = useRef<string | null>(currentTeam ?? null);
+  const autosaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    currentTeamRef.current = currentTeam ?? null;
+  }, [currentTeam]);
 
   // Modale istruzioni per uno specifico slot (0..10)
   const [instructionSlotIndex, setInstructionSlotIndex] = useState<number | null>(null);
@@ -904,8 +921,18 @@ const Tattica = () => {
   // Caricamento giocatori e tattica salvata su Supabase
   useEffect(() => {
     async function loadTeamTacticData() {
+      isNotesHydratedRef.current = false;
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+        autosaveTimeoutRef.current = null;
+      }
+
       if (!currentTeam) {
         setPlayers([]);
+        setCoachNotes([]);
+        lastPersistedNotesJsonRef.current = "[]";
+        setNotesSaveStatus("idle");
+        setNotesLastSavedAt(null);
         setLoading(false);
         return;
       }
@@ -921,9 +948,16 @@ const Tattica = () => {
         const teamRoster = sortPlayersByRole((playersRes.data || []) as Player[]);
         setPlayers(teamRoster);
 
+        const loadedNotes = sanitizeCoachNotes(tacticRes.data?.coach_notes);
+        setCoachNotes(loadedNotes);
+        lastPersistedNotesJsonRef.current = JSON.stringify(loadedNotes);
+        setNotesSaveStatus("idle");
+        setNotesLastSavedAt(null);
+        isNotesHydratedRef.current = true;
+
         const validPlayerIds = new Set(teamRoster.map((p) => Number(p.ID)));
 
-        if (tacticRes.data && Array.isArray(tacticRes.data.starters)) {
+        if (tacticRes.data && Array.isArray(tacticRes.data.starters) && tacticRes.data.starters.length > 0) {
           const dbFormation =
             EA_FC25_FORMATIONS.some((f) => f.id === tacticRes.data.formation)
               ? tacticRes.data.formation
@@ -980,6 +1014,64 @@ const Tattica = () => {
 
     loadTeamTacticData();
   }, [currentTeam]);
+
+  // Salvataggio indipendente e silenzioso delle note tattiche (sempre attivo, anche a formazioni chiuse)
+  const persistCoachNotes = useCallback(async (teamId: string, notesToSave: TacticalNote[]) => {
+    const serialized = JSON.stringify(notesToSave);
+    setNotesSaveStatus("saving");
+    try {
+      const { error } = await supabase
+        .from(TEAM_TACTIC_TABLE)
+        .upsert(
+          { team_id: teamId, coach_notes: notesToSave },
+          { onConflict: "team_id" }
+        );
+
+      if (error) throw error;
+
+      if (currentTeamRef.current === teamId) {
+        lastPersistedNotesJsonRef.current = serialized;
+        setNotesSaveStatus("saved");
+        setNotesLastSavedAt(new Date().toISOString());
+      }
+    } catch (err) {
+      console.error("Errore salvataggio note tattiche:", err);
+      if (currentTeamRef.current === teamId) {
+        setNotesSaveStatus("error");
+      }
+    }
+  }, []);
+
+  // Autosalvataggio debounced (800ms) ad ogni modifica delle note
+  useEffect(() => {
+    if (!currentTeam || !isNotesHydratedRef.current) return;
+
+    const currentJson = JSON.stringify(coachNotes);
+    if (currentJson === lastPersistedNotesJsonRef.current) return;
+
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+    }
+
+    const teamAtSchedule = currentTeam;
+    const notesAtSchedule = coachNotes;
+    autosaveTimeoutRef.current = setTimeout(() => {
+      autosaveTimeoutRef.current = null;
+      void persistCoachNotes(teamAtSchedule, notesAtSchedule);
+    }, 800);
+
+    return () => {
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+        autosaveTimeoutRef.current = null;
+      }
+    };
+  }, [coachNotes, currentTeam, persistCoachNotes]);
+
+  const handleRetrySaveNotes = useCallback(() => {
+    if (!currentTeam) return;
+    void persistCoachNotes(currentTeam, coachNotes);
+  }, [currentTeam, coachNotes, persistCoachNotes]);
 
   // Roster completo ordinato per ruolo (POR -> ATT)
   const orderedRoster = useMemo(() => sortPlayersByRole(players), [players]);
@@ -1652,11 +1744,11 @@ const Tattica = () => {
             </div>
 
             {/* ================================================================= */}
-            {/* TABS PRINCIPALI: PANORAMICA (1) | SCHIERA (2) | TATTICHE FC IQ (3)*/}
+            {/* TABS PRINCIPALI: PANORAMICA (1) | SCHIERA (2) | TATTICHE (3) | NOTE (4) */}
             {/* ================================================================= */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3">
-                <TabsList className="bg-muted/60 p-1 rounded-xl h-11 border border-border/60">
+                <TabsList className="bg-muted/60 p-1 rounded-xl h-auto min-h-11 flex-wrap justify-start border border-border/60">
                   <TabsTrigger
                     value="overview"
                     className="gap-2 text-xs sm:text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow px-3 sm:px-4 h-9 rounded-lg"
@@ -1677,6 +1769,21 @@ const Tattica = () => {
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                     <span>Istruzioni Tattiche</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="notes"
+                    className="gap-2 text-xs sm:text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow px-3 sm:px-4 h-9 rounded-lg"
+                  >
+                    <StickyNote className="w-4 h-4" />
+                    <span>Note</span>
+                    {coachNotes.length > 0 && (
+                      <Badge
+                        variant="secondary"
+                        className="ml-0.5 px-1.5 py-0 text-[10px] font-mono leading-tight"
+                      >
+                        {coachNotes.length}
+                      </Badge>
+                    )}
                   </TabsTrigger>
                 </TabsList>
 
@@ -2770,6 +2877,18 @@ const Tattica = () => {
                   onOpenInstructionModal={(slotIdx) => setInstructionSlotIndex(slotIdx)}
                   disabled={loading || isSaving}
                   disciplinaryMap={disciplinaryMap}
+                />
+              </TabsContent>
+
+              {/* TAB 4: NOTE TATTICHE */}
+              <TabsContent value="notes" className="mt-0 space-y-6">
+                <TacticsNotesTab
+                  notes={coachNotes}
+                  onChangeNotes={setCoachNotes}
+                  saveStatus={notesSaveStatus}
+                  lastSavedAt={notesLastSavedAt}
+                  onRetrySave={handleRetrySaveNotes}
+                  loading={loading}
                 />
               </TabsContent>
             </Tabs>
