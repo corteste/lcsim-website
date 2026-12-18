@@ -927,3 +927,16 @@ export function sanitizeCoachNotes(raw: unknown): TacticalNote[] {
 
   return result;
 }
+
+// ============================================================================
+// BOZZA FORMAZIONE (SEPARATA DALLA FORMAZIONE UFFICIALE VALIDA)
+// ============================================================================
+
+export interface TacticalDraft {
+  formation: string;
+  starters: (number | null)[];
+  benchOrder: number[];
+  tacticalSettings: TacticalSettings;
+  savedAt: string;
+  savedBy?: string | null;
+}
