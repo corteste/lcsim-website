@@ -298,6 +298,9 @@ type CarouselItem =
   | { kind: "offseason"; event: LeagueCalendarEvent }
   | { kind: "week"; round: Schedule };
 
+const formatRoundLabel = (week: number) =>
+  week === 0 ? "Supercoppa" : `Giornata ${week}`;
+
 function getOffseasonEventIcon(evento: string, tipo: string) {
   const lower = `${evento} ${tipo}`.toLowerCase();
   if (lower.includes("tagli")) return <Scissors className="h-4 w-4 text-rose-500" />;
@@ -344,8 +347,8 @@ export function SeasonCalendarBoard({
   const { resolvedTheme } = useTheme();
   const isDarkMode = resolvedTheme !== "light";
 
-  // Active selected week state (defaults to 1) or selected offseason event ID
-  const [activeWeek, setActiveWeek] = useState<number>(1);
+  // Active selected week state (defaults to first available week, e.g. 0 = Supercoppa or 1)
+  const [activeWeek, setActiveWeek] = useState<number>(schedule[0]?.week ?? 1);
   const [internalOffseasonId, setInternalOffseasonId] = useState<number | null>(
     null
   );
@@ -383,12 +386,21 @@ export function SeasonCalendarBoard({
 
   // Reset navigation state when season changes
   useEffect(() => {
-    setActiveWeek(1);
+    setActiveWeek(schedule[0]?.week ?? 1);
     setInternalOffseasonId(null);
     setSelected(null);
     setModalTab("lineup");
     setExpandedRecapPlayerIds({});
   }, [season]);
+
+  // If schedule loads asynchronously with week 0 (Supercoppa) before week 1, select it
+  useEffect(() => {
+    if (schedule.length > 0 && !schedule.some((s) => s.week === activeWeek)) {
+      setActiveWeek(schedule[0].week);
+    } else if (schedule[0]?.week === 0 && activeWeek === 1 && selectedOffseasonId === null) {
+      // Keep user selection once changed; only align when first populated via initial default
+    }
+  }, [schedule]);
 
   const toggleExpandRecapPlayer = (playerId: number) => {
     setExpandedRecapPlayerIds((prev) => ({
@@ -627,14 +639,22 @@ export function SeasonCalendarBoard({
                   }}
                   className={`group w-full h-full min-h-[68px] flex flex-col justify-between px-3 py-2.5 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
                     isSelected
-                      ? "bg-emerald-600 text-white border-emerald-500 shadow-md ring-2 ring-emerald-500/30 scale-[1.02]"
+                      ? round.week === 0
+                        ? "bg-amber-600 text-white border-amber-500 shadow-md ring-2 ring-amber-500/30 scale-[1.02]"
+                        : "bg-emerald-600 text-white border-emerald-500 shadow-md ring-2 ring-emerald-500/30 scale-[1.02]"
+                      : round.week === 0
+                      ? "bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
                       : "bg-card border-border/80 text-foreground hover:bg-muted/60 hover:border-border"
                   }`}
                 >
                   <div className="flex items-center justify-between w-full gap-2 mb-1.5">
                     <span
                       className={`text-[10px] font-mono truncate ${
-                        isSelected ? "text-emerald-100" : "text-muted-foreground"
+                        isSelected
+                          ? round.week === 0
+                            ? "text-amber-100"
+                            : "text-emerald-100"
+                          : "text-muted-foreground"
                       }`}
                     >
                       {round.matches[0]?.date
@@ -658,8 +678,9 @@ export function SeasonCalendarBoard({
                       {isPlayed ? "Conclusa" : "In programma"}
                     </span>
                   </div>
-                  <span className="font-extrabold text-xs sm:text-sm tracking-tight truncate w-full">
-                    Giornata {round.week}
+                  <span className="font-extrabold text-xs sm:text-sm tracking-tight truncate w-full flex items-center gap-1.5">
+                    {round.week === 0 && <Trophy className="h-3.5 w-3.5 shrink-0" />}
+                    <span>{formatRoundLabel(round.week)}</span>
                   </span>
                 </button>
               );
@@ -778,11 +799,15 @@ export function SeasonCalendarBoard({
                       size="sm"
                       onClick={() => {
                         setSelectedOffseasonId(null);
-                        setActiveWeek(1);
+                        setActiveWeek(schedule[0]?.week ?? 1);
                       }}
                       className="h-7 px-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400"
                     >
-                      <span>Vai a Giornata 1</span>
+                      <span>
+                        {schedule[0]?.week === 0
+                          ? "Vai alla Supercoppa"
+                          : "Vai a Giornata 1"}
+                      </span>
                       <ChevronRight className="h-3.5 w-3.5 ml-1" />
                     </Button>
                   </div>
@@ -918,13 +943,20 @@ export function SeasonCalendarBoard({
             {/* Round Status Header */}
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-emerald-500" />
+                <Trophy
+                  className={`h-4 w-4 ${
+                    currentRound.week === 0 ? "text-amber-500" : "text-emerald-500"
+                  }`}
+                />
                 <h2 className="text-base font-extrabold text-foreground">
-                  Incontri • Giornata {currentRound.week}
+                  {currentRound.week === 0
+                    ? "Supercoppa LCSIM"
+                    : `Incontri • ${formatRoundLabel(currentRound.week)}`}
                 </h2>
               </div>
               <span className="text-xs text-muted-foreground">
-                {currentRound.matches.length} Partite
+                {currentRound.matches.length}{" "}
+                {currentRound.matches.length === 1 ? "Partita" : "Partite"}
               </span>
             </div>
 
@@ -1204,7 +1236,7 @@ export function SeasonCalendarBoard({
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="font-mono text-[10px]">
                     <Trophy className="h-3 w-3 mr-1 text-amber-500" />
-                    Giornata {selected.week}
+                    {formatRoundLabel(selected.week)}
                   </Badge>
                   <Badge variant="outline" className="font-mono text-[10px]">
                     <CalendarIcon className="h-3 w-3 mr-1 text-emerald-500" />

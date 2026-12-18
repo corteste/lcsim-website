@@ -29,9 +29,13 @@ import {
   GeneratedWeekSchedule,
   NEUTRAL_MATCHDAY_WEEK,
   NEUTRAL_STADIUM_NAME,
+  SUPERCOPPA_WEEK,
+  SUPERCOPPA_STADIUM_NAME,
   DEFAULT_DAILY_MATCH_TIMES,
   fetchActiveScheduleTeams,
   generateBalancedSeasonSchedule,
+  resolveSupercoppaMatchup,
+  buildSupercoppaWeek,
   applyGlobalStartMondayToSchedule,
   addDaysToDateStr,
   getNextMondayDateStr,
@@ -101,7 +105,20 @@ export function ScheduleGeneratorModal({
             activeTeams,
             startMondayDate
           );
-          setWeeks(generated);
+          const supercoppa = await resolveSupercoppaMatchup(stag, activeTeams);
+          if (cancelled) return;
+          setWeeks(
+            supercoppa
+              ? [
+                  buildSupercoppaWeek(
+                    supercoppa.home,
+                    supercoppa.away,
+                    startMondayDate
+                  ),
+                  ...generated,
+                ]
+              : generated
+          );
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -155,7 +172,10 @@ export function ScheduleGeneratorModal({
           };
         }),
       }));
-      setWeeks(withTime);
+      setWeeks((prev) => {
+        const existingSupercoppa = prev.find((w) => w.week === SUPERCOPPA_WEEK);
+        return existingSupercoppa ? [existingSupercoppa, ...withTime] : withTime;
+      });
       toast.success(
         "Nuovi accoppiamenti generati nel rispetto di tutti i vincoli!"
       );
@@ -577,8 +597,10 @@ export function ScheduleGeneratorModal({
                         : "bg-card text-muted-foreground border-border hover:text-foreground"
                     }`}
                   >
-                    <span>G{w.week}</span>
-                    {w.isNeutralWeek && (
+                    <span>
+                      {w.week === SUPERCOPPA_WEEK ? "Supercoppa" : `G${w.week}`}
+                    </span>
+                    {w.isNeutralWeek && w.week !== SUPERCOPPA_WEEK && (
                       <span className="text-[10px] uppercase">★ Neutro</span>
                     )}
                   </button>
@@ -620,7 +642,9 @@ export function ScheduleGeneratorModal({
                                 : "bg-cyan-600 text-white font-black text-xs px-2.5 py-0.5"
                             }
                           >
-                            GIORNATA {weekObj.week}
+                            {weekObj.week === SUPERCOPPA_WEEK
+                              ? "SUPERCOPPA"
+                              : `GIORNATA ${weekObj.week}`}
                           </Badge>
 
                           {weekObj.isNeutralWeek ? (
@@ -629,7 +653,9 @@ export function ScheduleGeneratorModal({
                               className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40 font-black text-[11px] flex items-center gap-1"
                             >
                               <MapPin className="h-3 w-3" />
-                              CAMPO NEUTRO UNICO: {NEUTRAL_STADIUM_NAME}
+                              {weekObj.week === SUPERCOPPA_WEEK
+                                ? `CAMPO NEUTRO: ${SUPERCOPPA_STADIUM_NAME}`
+                                : `CAMPO NEUTRO UNICO: ${NEUTRAL_STADIUM_NAME}`}
                             </Badge>
                           ) : (
                             <span className="text-xs text-muted-foreground font-medium">
