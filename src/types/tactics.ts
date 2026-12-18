@@ -887,3 +887,43 @@ export function getPlayerRoleMastery(
   }
   return best;
 }
+
+// ============================================================================
+// NOTE TATTICHE DELL'ALLENATORE (MULTI-NOTA CON AUTOSALVATAGGIO)
+// ============================================================================
+
+export interface TacticalNote {
+  id: string;
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+
+/**
+ * Valida e sanitizza le note tattiche caricate dal database (an_team_tactic.coach_notes).
+ */
+export function sanitizeCoachNotes(raw: unknown): TacticalNote[] {
+  if (!Array.isArray(raw)) return [];
+
+  const result: TacticalNote[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object") continue;
+
+    const record = item as Record<string, unknown>;
+    const id =
+      typeof record.id === "string" && record.id.trim().length > 0
+        ? record.id.trim()
+        : `note-${Date.now()}-${i}`;
+    const title = typeof record.title === "string" ? record.title : "";
+    const content = typeof record.content === "string" ? record.content : "";
+    const updatedAt =
+      typeof record.updatedAt === "string" && record.updatedAt.trim().length > 0
+        ? record.updatedAt
+        : new Date().toISOString();
+
+    result.push({ id, title, content, updatedAt });
+  }
+
+  return result;
+}
