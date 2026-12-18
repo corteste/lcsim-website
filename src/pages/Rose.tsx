@@ -94,6 +94,39 @@ const ROLE_GROUPS = [
   { id: "ATT", label: "Attaccanti", roles: ["AD", "AS", "ATT"] },
 ];
 
+type PlayerSpecialization = {
+  label: string;
+  value: string;
+};
+
+const getPlayerSpecializations = (player: Player): PlayerSpecialization[] => {
+  const candidates: Array<{ label: string; value?: string | null }> = [
+    { label: "Specializzazione Primaria", value: player.Role1 },
+    { label: "Specializzazione Secondaria", value: player.Role2 },
+    { label: "Specializzazione Terziaria", value: player.Role3 },
+  ];
+
+  return candidates.reduce<PlayerSpecialization[]>((acc, item) => {
+    const trimmed = item.value?.trim();
+    if (!trimmed) return acc;
+    const normalized = trimmed.toLowerCase();
+    if (normalized === "-" || normalized === "none") return acc;
+    acc.push({ label: item.label, value: trimmed });
+    return acc;
+  }, []);
+};
+
+const getSpecializationBadgeClass = (value: string): string => {
+  const trimmed = value.trim();
+  if (trimmed.endsWith("++")) {
+    return "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35";
+  }
+  if (trimmed.endsWith("+")) {
+    return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35";
+  }
+  return "bg-muted/70 text-foreground/80 border-border";
+};
+
 // Known teams with an official anthem available in public/sounds
 const KNOWN_ANTHEMS = new Set(["ACD", "APD", "COS", "MAR", "PFC", "SKA", "ASK"]);
 
@@ -877,6 +910,7 @@ const Rose = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {filteredPlayers.map((player) => {
               const marketOpt = getMarketStatusOption(player.MarketStatus, player.Squadra);
+              const specializations = getPlayerSpecializations(player);
 
               return (
                 <Card
@@ -943,6 +977,24 @@ const Rose = () => {
                           <span>•</span>
                           <span>Piede {player.Piede}</span>
                         </div>
+
+                        {/* Specializzazioni (Role1 / Role2 / Role3) */}
+                        {specializations.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {specializations.map((spec) => (
+                              <Badge
+                                key={`${spec.label}-${spec.value}`}
+                                variant="outline"
+                                className={`text-[10px] font-bold px-1.5 py-0.5 leading-tight ${getSpecializationBadgeClass(
+                                  spec.value
+                                )}`}
+                                title={`${spec.label}: ${spec.value}`}
+                              >
+                                {spec.value}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
 
                         {/* Market Status Badge */}
                         <div className="mt-2 flex items-center gap-1.5">
@@ -1012,6 +1064,7 @@ const Rose = () => {
                     <th className="py-3 px-2 text-center w-12">#</th>
                     <th className="py-3 px-3">Giocatore</th>
                     <th className="py-3 px-2 text-center w-14">Ruolo</th>
+                    <th className="py-3 px-3 text-left">Specializzazioni</th>
                     <th className="py-3 px-2 text-center w-14">OVR</th>
                     <th className="py-3 px-2 text-center w-14">Età</th>
                     <th className="py-3 px-2 text-center w-16">Altezza</th>
@@ -1024,6 +1077,7 @@ const Rose = () => {
                 <tbody className="divide-y divide-border/60">
                   {filteredPlayers.map((player) => {
                     const marketOpt = getMarketStatusOption(player.MarketStatus, player.Squadra);
+                    const specializations = getPlayerSpecializations(player);
 
                     return (
                       <tr
@@ -1080,6 +1134,28 @@ const Rose = () => {
                           >
                             {player.Posiz}
                           </Badge>
+                        </td>
+
+                        {/* Specializzazioni */}
+                        <td className="py-2.5 px-3 text-left">
+                          {specializations.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1 max-w-[280px] whitespace-normal">
+                              {specializations.map((spec) => (
+                                <Badge
+                                  key={`${spec.label}-${spec.value}`}
+                                  variant="outline"
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 leading-tight whitespace-nowrap ${getSpecializationBadgeClass(
+                                    spec.value
+                                  )}`}
+                                  title={`${spec.label}: ${spec.value}`}
+                                >
+                                  {spec.value}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
                         </td>
 
                         {/* OVR */}
