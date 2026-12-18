@@ -37,6 +37,8 @@ import {
   ArrowDownRight,
   Ban,
   StickyNote,
+  FilePenLine,
+  Trash2,
 } from "lucide-react";
 import {
   fetchTeamDisciplinaryStatus,
@@ -71,6 +73,7 @@ import {
   RoleFit,
   TacticalNote,
   sanitizeCoachNotes,
+  TacticalDraft,
 } from "@/types/tactics";
 import { SlidersHorizontal } from "lucide-react";
 import { LeagueDeadline } from "@/types/deadlines";
@@ -731,6 +734,9 @@ const Tattica = () => {
   const [isDeadlineClosed, setIsDeadlineClosed] = useState<boolean>(false);
 
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [draftState, setDraftState] = useState<TacticalDraft | null>(null);
+  const [isViewingDraft, setIsViewingDraft] = useState<boolean>(false);
 
   // Modulo selezionato e 11 slot titolari (ID giocatore o null)
   const [formationId, setFormationId] = useState<string>("4-4-2");
@@ -930,6 +936,8 @@ const Tattica = () => {
       if (!currentTeam) {
         setPlayers([]);
         setCoachNotes([]);
+        setDraftState(null);
+        setIsViewingDraft(false);
         lastPersistedNotesJsonRef.current = "[]";
         setNotesSaveStatus("idle");
         setNotesLastSavedAt(null);
@@ -957,6 +965,14 @@ const Tattica = () => {
 
         const validPlayerIds = new Set(teamRoster.map((p) => Number(p.ID)));
 
+        let officialState: {
+          formation: string;
+          starters: (number | null)[];
+          benchOrder: number[];
+          tacticalSettings: TacticalSettings;
+          updatedAt: string | null;
+        } | null = null;
+
         if (tacticRes.data && Array.isArray(tacticRes.data.starters) && tacticRes.data.starters.length > 0) {
           const dbFormation =
             EA_FC25_FORMATIONS.some((f) => f.id === tacticRes.data.formation)
@@ -982,27 +998,93 @@ const Tattica = () => {
             matchedFormation.positions
           );
 
-          setFormationId(dbFormation);
-          setStarterIds(rawStarters);
-          setBenchOrderIds(rawBench);
-          setTacticalSettings(parsedTactics);
-          setSavedState({
+          officialState = {
             formation: dbFormation,
             starters: rawStarters,
             benchOrder: rawBench,
             tacticalSettings: parsedTactics,
             updatedAt: tacticRes.data.updated_at || null,
-          });
+          };
+          setSavedState(officialState);
         } else {
-          // Nessuna tattica ancora salvata: calcola un 11 iniziale intelligente basato sul 4-4-2
+          setSavedState(null);
+        }
+
+        // Verifica presenza di una bozza salvata (draft_tactic)
+        const rawDraft = tacticRes.data?.draft_tactic;
+        if (rawDraft && typeof rawDraft === "object" && !Array.isArray(rawDraft)) {
+          const draftObj = rawDraft as Record<string, any>;
+          const draftFormation =
+            EA_FC25_FORMATIONS.some((f) => f.id === draftObj.formation)
+              ? String(draftObj.formation)
+              : "4-4-2";
+
+          const draftStartersSource = Array.isArray(draftObj.starters) ? draftObj.starters : [];
+          const draftStarters: (number | null)[] = Array.from({ length: 11 }, (_, i) => {
+            const val = draftStartersSource[i];
+            const num = val !== null && val !== undefined ? Number(val) : null;
+            return num !== null && validPlayerIds.has(num) ? num : null;
+          });
+
+          const draftBenchSource = Array.isArray(draftObj.bench_order)
+            ? draftObj.bench_order
+            : Array.isArray(draftObj.benchOrder)
+              ? draftObj.benchOrder
+              : [];
+          const draftBench: number[] = draftBenchSource
+            .map((id: any) => Number(id))
+            .filter((id: number) => validPlayerIds.has(id) && !draftStarters.includes(id));
+
+          const matchedDraftFormation =
+            EA_FC25_FORMATIONS.find((f) => f.id === draftFormation) || EA_FC25_FORMATIONS[0];
+          const parsedDraftTactics = sanitizeTacticalSettings(
+            draftObj.tactical_settings ?? draftObj.tacticalSettings,
+            matchedDraftFormation.positions
+          );
+
+          const parsedDraft: TacticalDraft = {
+            formation: draftFormation,
+            starters: draftStarters,
+            benchOrder: draftBench,
+            tacticalSettings: parsedDraftTactics,
+            savedAt:
+              typeof draftObj.saved_at === "string"
+                ? draftObj.saved_at
+                : typeof draftObj.savedAt === "string"
+                  ? draftObj.savedAt
+                  : new Date().toISOString(),
+            savedBy:
+              typeof draftObj.saved_by === "string"
+                ? draftObj.saved_by
+                : typeof draftObj.savedBy === "string"
+                  ? draftObj.savedBy
+                  : null,
+          };
+
+          setDraftState(parsedDraft);
+          setIsViewingDraft(true);
+          setFormationId(parsedDraft.formation);
+          setStarterIds([...parsedDraft.starters]);
+          setBenchOrderIds([...parsedDraft.benchOrder]);
+          setTacticalSettings(JSON.parse(JSON.stringify(parsedDraft.tacticalSettings)));
+        } else if (officialState) {
+          setDraftState(null);
+          setIsViewingDraft(false);
+          setFormationId(officialState.formation);
+          setStarterIds(officialState.starters);
+          setBenchOrderIds(officialState.benchOrder);
+          setTacticalSettings(officialState.tacticalSettings);
+        } else {
+          // Nessuna tattica né bozza salvata: calcola un 11 iniziale intelligente basato sul 4-4-2
           const defaultFormation = EA_FC25_FORMATIONS[0];
           const autoStarters = computeBest11ForFormation(teamRoster, defaultFormation);
           const initialTactics = getDefaultTacticalSettings(defaultFormation.positions);
+          setDraftState(null);
+          setIsViewingDraft(false);
           setFormationId(defaultFormation.id);
           setStarterIds(autoStarters);
           setBenchOrderIds([]);
           setTacticalSettings(initialTactics);
-          setSavedState(null);
         }
       } catch (err) {
         console.error("Errore caricamento tattica:", err);
@@ -1377,6 +1459,7 @@ const Tattica = () => {
         starters: starterIds,
         bench_order: currentBenchIds,
         tactical_settings: tacticalSettings,
+        draft_tactic: null,
         updated_at: nowIso,
         updated_by: user?.username || "user",
       };
@@ -1425,6 +1508,8 @@ const Tattica = () => {
         tacticalSettings: JSON.parse(JSON.stringify(tacticalSettings)),
         updatedAt: nowIso,
       });
+      setDraftState(null);
+      setIsViewingDraft(false);
 
       setIsValidationModalOpen(false);
       toast.success(`Formazione di ${effectiveTeamFullName || currentTeam} verificata e salvata con successo!`);
@@ -1433,6 +1518,107 @@ const Tattica = () => {
       toast.error(err?.message || "Errore durante il salvataggio della formazione.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Salvataggio Bozza (sempre consentito, anche se non rispetta i criteri o a formazioni chiuse)
+  const handleSaveDraft = async () => {
+    if (!currentTeam) return;
+
+    const currentBenchIds = benchPlayers.map((p) => Number(p.ID));
+    const nowIso = new Date().toISOString();
+    const draftPayload = {
+      formation: formationId,
+      starters: starterIds,
+      bench_order: currentBenchIds,
+      tactical_settings: tacticalSettings,
+      saved_at: nowIso,
+      saved_by: user?.username || "user",
+    };
+
+    setIsSavingDraft(true);
+    try {
+      const { error } = await supabase
+        .from(TEAM_TACTIC_TABLE)
+        .upsert(
+          { team_id: currentTeam, draft_tactic: draftPayload },
+          { onConflict: "team_id" }
+        );
+
+      if (error) throw error;
+
+      const nextDraft: TacticalDraft = {
+        formation: formationId,
+        starters: [...starterIds],
+        benchOrder: currentBenchIds,
+        tacticalSettings: JSON.parse(JSON.stringify(tacticalSettings)),
+        savedAt: nowIso,
+        savedBy: user?.username || "user",
+      };
+      setDraftState(nextDraft);
+      setIsViewingDraft(true);
+
+      toast.info(
+        "Bozza salvata! Ricorda: se non verrà sistemata e salvata come formazione valida, non verrà presa in considerazione e all'admin passerà l'ultima formazione valida.",
+        { duration: 6000 }
+      );
+    } catch (err: any) {
+      console.error("Errore salvataggio bozza:", err);
+      toast.error(err?.message || "Errore durante il salvataggio della bozza.");
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+
+  const handleLoadOfficialFormation = () => {
+    if (!savedState) return;
+    setFormationId(savedState.formation);
+    setStarterIds([...savedState.starters]);
+    setBenchOrderIds([...savedState.benchOrder]);
+    setTacticalSettings(JSON.parse(JSON.stringify(savedState.tacticalSettings)));
+    setIsViewingDraft(false);
+    toast.info("Visualizzazione dell'ultima formazione ufficiale valida. La bozza rimane salvata.");
+  };
+
+  const handleLoadDraft = () => {
+    if (!draftState) return;
+    setFormationId(draftState.formation);
+    setStarterIds([...draftState.starters]);
+    setBenchOrderIds([...draftState.benchOrder]);
+    setTacticalSettings(JSON.parse(JSON.stringify(draftState.tacticalSettings)));
+    setIsViewingDraft(true);
+    toast.info("Bozza ricaricata nell'editor.");
+  };
+
+  const handleDeleteDraft = async () => {
+    if (!currentTeam) return;
+
+    setIsSavingDraft(true);
+    try {
+      const { error } = await supabase
+        .from(TEAM_TACTIC_TABLE)
+        .update({ draft_tactic: null })
+        .eq("team_id", currentTeam);
+
+      if (error) throw error;
+
+      const wasViewingDraft = isViewingDraft;
+      setDraftState(null);
+      setIsViewingDraft(false);
+
+      if (wasViewingDraft && savedState) {
+        setFormationId(savedState.formation);
+        setStarterIds([...savedState.starters]);
+        setBenchOrderIds([...savedState.benchOrder]);
+        setTacticalSettings(JSON.parse(JSON.stringify(savedState.tacticalSettings)));
+      }
+
+      toast.success("Bozza eliminata.");
+    } catch (err: any) {
+      console.error("Errore eliminazione bozza:", err);
+      toast.error(err?.message || "Errore durante l'eliminazione della bozza.");
+    } finally {
+      setIsSavingDraft(false);
     }
   };
 
@@ -1649,6 +1835,95 @@ const Tattica = () => {
               </div>
             )}
 
+            {/* Banner Bozza Formazione Salvata */}
+            {draftState && (
+              isViewingDraft ? (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs sm:text-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-2.5">
+                    <FilePenLine className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 mt-0.5 sm:mt-0" />
+                    <span>
+                      <strong>Stai visualizzando una Bozza salvata</strong> (
+                      {new Date(draftState.savedAt).toLocaleString("it-IT", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      ): se non verrà sistemata secondo i criteri e salvata con <strong>Salva Formazione</strong>, la bozza <strong>non verrà presa in considerazione</strong> e sarà passata all'admin l'ultima formazione valida.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {savedState && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleLoadOfficialFormation}
+                        disabled={isSavingDraft}
+                        className="h-8 text-xs font-bold border-amber-500/40 bg-background/60 hover:bg-background text-foreground"
+                      >
+                        Torna alla Formazione Ufficiale
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleDeleteDraft}
+                      disabled={isSavingDraft}
+                      className="h-8 text-xs font-bold border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 gap-1"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Elimina Bozza
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-muted/50 border border-border/80 text-muted-foreground text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <FilePenLine className="h-4 w-4 text-amber-500 shrink-0" />
+                    <span>
+                      Hai una bozza salvata il{" "}
+                      <strong className="text-foreground">
+                        {new Date(draftState.savedAt).toLocaleString("it-IT", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </strong>{" "}
+                      — stai visualizzando la formazione ufficiale valida.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleLoadDraft}
+                      disabled={isSavingDraft}
+                      className="h-7 text-xs font-bold border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                    >
+                      Riprendi Bozza
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleDeleteDraft}
+                      disabled={isSavingDraft}
+                      className="h-7 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 gap-1"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Elimina Bozza
+                    </Button>
+                  </div>
+                </div>
+              )
+            )}
+
             {/* ================================================================= */}
             {/* HEADER BROADCAST + TELEMETRY BAR                                  */}
             {/* ================================================================= */}
@@ -1658,13 +1933,22 @@ const Tattica = () => {
                   <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                     Lavagna Tattica • {effectiveTeamFullName || currentTeam}
                   </span>
-                  {savedState?.updatedAt && !hasUnsavedChanges && (
+                  {savedState?.updatedAt && !hasUnsavedChanges && !isViewingDraft && (
                     <Badge
                       variant="outline"
                       className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1"
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       Salvata a Sistema
+                    </Badge>
+                  )}
+                  {isViewingDraft && (
+                    <Badge
+                      variant="outline"
+                      className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[10px] gap-1"
+                    >
+                      <FilePenLine className="h-3 w-3" />
+                      Bozza in modifica
                     </Badge>
                   )}
                   {hasUnsavedChanges && (
@@ -1729,6 +2013,19 @@ const Tattica = () => {
                     Ripristina
                   </Button>
                 )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSaveDraft}
+                  disabled={loading || isSaving || isSavingDraft}
+                  title="Salva una bozza anche se non rispetta i criteri. Non sostituisce l'ultima formazione valida."
+                  className="h-9 px-3.5 text-xs font-bold border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                >
+                  <FilePenLine className="h-3.5 w-3.5 mr-1.5" />
+                  {isSavingDraft ? "Salvataggio Bozza..." : "Salva Bozza"}
+                </Button>
 
                 <Button
                   size="sm"
