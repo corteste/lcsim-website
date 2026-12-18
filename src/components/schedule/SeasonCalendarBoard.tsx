@@ -119,25 +119,82 @@ function getHorizontalSlotOrder(role: string): number {
   }
 }
 
+function getEffectivePosition(p: PlayerStats): string {
+  return p.POS_GIOCATA && p.POS_GIOCATA !== "SOS" ? p.POS_GIOCATA : p.Posiz;
+}
+
 function sortLineLeftToRight(
   players: PlayerStats[],
   getEffPos: (p: PlayerStats) => string
 ): PlayerStats[] {
-  return players
-    .slice()
-    .sort(
-      (a, b) =>
-        getHorizontalSlotOrder(getEffPos(a)) -
-        getHorizontalSlotOrder(getEffPos(b))
-    );
+  const withSlots = players.map((player) => ({
+    player,
+    slot: getHorizontalSlotOrder(getEffPos(player)),
+  }));
+
+  const leftCount = withSlots.filter((item) => item.slot === -2).length;
+  const rightCount = withSlots.filter((item) => item.slot === 2).length;
+
+  // Split duplicate outer-flank roles symmetrically when the opposite flank is empty
+  if (rightCount >= 2 && leftCount === 0) {
+    const firstRight = withSlots.find((item) => item.slot === 2);
+    if (firstRight) firstRight.slot = -2;
+  } else if (leftCount >= 2 && rightCount === 0) {
+    for (let i = withSlots.length - 1; i >= 0; i--) {
+      if (withSlots[i].slot === -2) {
+        withSlots[i].slot = 2;
+        break;
+      }
+    }
+  }
+
+  return withSlots
+    .sort((a, b) => a.slot - b.slot)
+    .map((item) => item.player);
+}
+
+function deriveFormationLabel(starters: PlayerStats[]): string | null {
+  if (starters.length === 0) return null;
+
+  const gk =
+    starters.find(
+      (p) => getEffectivePosition(p) === "POR" || p.Posiz === "POR"
+    ) || starters[0];
+  const outfield = starters.filter((p) => p !== gk);
+  if (outfield.length !== 10) return null;
+
+  let def = 0;
+  let cdc = 0;
+  let mid = 0;
+  let coc = 0;
+  let fwd = 0;
+
+  for (const p of outfield) {
+    const pos = getEffectivePosition(p)?.toUpperCase();
+    if (["DC", "DCD", "DCS", "TD", "TS", "ASA", "ADA"].includes(pos)) {
+      def++;
+    } else if (["CDC", "CDD", "CDS"].includes(pos)) {
+      cdc++;
+    } else if (["CC", "CCD", "CCS", "ED", "ES"].includes(pos)) {
+      mid++;
+    } else if (["COC", "COD", "COS"].includes(pos)) {
+      coc++;
+    } else if (["ATT", "AT", "AS", "AD", "PD", "PS"].includes(pos)) {
+      fwd++;
+    } else {
+      mid++;
+    }
+  }
+
+  const bands = [def, cdc, mid, coc, fwd].filter((count) => count > 0);
+  return bands.length > 0 ? bands.join("-") : null;
 }
 
 // Function to compute pitch coordinates for 11 starters
 function computePitchCoordinates(
   starters: PlayerStats[]
 ): { player: PlayerStats; x: string; y: string }[] {
-  const getEffPos = (p: PlayerStats) =>
-    p.POS_GIOCATA && p.POS_GIOCATA !== "SOS" ? p.POS_GIOCATA : p.Posiz;
+  const getEffPos = getEffectivePosition;
 
   const gk =
     starters.find((p) => getEffPos(p) === "POR" || p.Posiz === "POR") ||
@@ -1482,11 +1539,20 @@ export function SeasonCalendarBoard({
                     );
 
                     const pitchNodes = computePitchCoordinates(starters);
+                    const formationLabel = deriveFormationLabel(starters);
 
                     return (
                       <div className="grid grid-cols-1 lg:grid-cols-[500px_1fr] xl:grid-cols-[540px_1fr] gap-6 items-start">
                         {/* THE 2D GREEN PITCH */}
                         <div className="relative w-full aspect-[3/4] sm:aspect-[4/5] min-h-[640px] sm:min-h-[700px] rounded-2xl overflow-hidden border-2 border-emerald-600/50 bg-gradient-to-b from-emerald-800 via-emerald-700 to-emerald-950 shadow-2xl p-4 select-none">
+                          {/* Derived formation badge */}
+                          {formationLabel && (
+                            <div className="absolute top-3 left-3 z-10 pointer-events-none">
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs border border-white/25 text-white font-mono font-extrabold text-[11px] tracking-wide shadow-md">
+                                Modulo {formationLabel}
+                              </span>
+                            </div>
+                          )}
                           {/* Grass texture stripes */}
                           <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(0deg,transparent,transparent_38px,rgba(255,255,255,0.08)_38px,rgba(255,255,255,0.08)_76px)] pointer-events-none" />
 
@@ -1541,7 +1607,7 @@ export function SeasonCalendarBoard({
                                   transform: "translate(-50%, -50%)",
                                 }}
                                 className="absolute flex flex-col items-center group cursor-pointer"
-                                title={`${player.Nome} ${player.Cognome} (${player.Posiz}) • ${player.MINUTI}' • Voto: ${Number(player.VOTO).toFixed(1)}`}
+                                title={`${player.Nome} ${player.Cognome} (${getEffectivePosition(player)}) • ${player.MINUTI != null ? `${player.MINUTI}'` : "-"} • Voto: ${player.VOTO != null ? Number(player.VOTO).toFixed(1) : "-"}`}
                               >
                                 {/* Player Avatar Circle */}
                                 <div className="relative">
@@ -1610,10 +1676,7 @@ export function SeasonCalendarBoard({
                                     {player.Cognome}
                                   </span>
                                   <span className="text-[8px] font-bold text-emerald-200 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
-                                    {player.POS_GIOCATA &&
-                                    player.POS_GIOCATA !== "SOS"
-                                      ? player.POS_GIOCATA
-                                      : player.Posiz}
+                                    {getEffectivePosition(player)}
                                   </span>
                                 </div>
                               </div>
@@ -1648,6 +1711,21 @@ export function SeasonCalendarBoard({
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                               {bench.map((p) => {
                                 const entered = p.MINUTI && p.MINUTI > 0;
+                                const hasGoal = Boolean(
+                                  p.GOL && Number(p.GOL) > 0
+                                );
+                                const hasAssist = Boolean(
+                                  p.ASST && Number(p.ASST) > 0
+                                );
+                                const hasRed = Boolean(
+                                  p.ROSSI && Number(p.ROSSI) > 0
+                                );
+                                const hasYellow = Boolean(
+                                  p.GIALLI && Number(p.GIALLI) > 0
+                                );
+                                const hasEvents =
+                                  hasGoal || hasAssist || hasRed || hasYellow;
+
                                 return (
                                   <div
                                     key={p.ID}
@@ -1677,22 +1755,43 @@ export function SeasonCalendarBoard({
                                             {p.Nome?.[0]}. {p.Cognome}
                                           </span>
                                         </div>
-                                        <span className="text-[10px] text-muted-foreground block">
-                                          {entered ? (
-                                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                              🔄 Subentrato ({p.MINUTI}')
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-[10px] text-muted-foreground">
+                                            {entered ? (
+                                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                🔄 Subentrato ({p.MINUTI}')
+                                              </span>
+                                            ) : (
+                                              "In panchina"
+                                            )}
+                                          </span>
+                                          {hasEvents && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] leading-none">
+                                              {hasGoal && (
+                                                <span title="Gol">
+                                                  ⚽{Number(p.GOL) > 1 ? `x${p.GOL}` : ""}
+                                                </span>
+                                              )}
+                                              {hasAssist && (
+                                                <span title="Assist">
+                                                  🅰️{Number(p.ASST) > 1 ? `x${p.ASST}` : ""}
+                                                </span>
+                                              )}
+                                              {hasRed ? (
+                                                <span title="Espulsione">🟥</span>
+                                              ) : hasYellow ? (
+                                                <span title="Ammonizione">🟨</span>
+                                              ) : null}
                                             </span>
-                                          ) : (
-                                            "In panchina"
                                           )}
-                                        </span>
+                                        </div>
                                       </div>
                                     </div>
 
-                                    {entered && p.VOTO && (
+                                    {entered && p.VOTO != null && (
                                       <Badge
                                         variant="outline"
-                                        className="font-mono font-bold text-xs"
+                                        className="font-mono font-bold text-xs shrink-0"
                                       >
                                         {Number(p.VOTO).toFixed(1)}
                                       </Badge>
