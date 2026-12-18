@@ -1,5 +1,7 @@
 import { supabase } from "@/supabaseClient";
 
+export const SUPERCOPPA_WEEK = 0;
+export const SUPERCOPPA_STADIUM_NAME = "Mazo Memorial";
 export const NEUTRAL_MATCHDAY_WEEK = 6;
 export const NEUTRAL_STADIUM_NAME = "PhoneHub Arena";
 export const DEFAULT_DAILY_MATCH_TIMES = ["21:00", "21:30", "22:00"] as const;
@@ -328,15 +330,104 @@ export function generateBalancedSeasonSchedule(
 }
 
 /**
- * Re-applies a new global Start Monday date across all 11 weeks.
+ * Resolves the two Supercoppa finalists for `season` based on `season - 1`:
+ * - Champion (scudetto winner from `team_trophies`)
+ * - 1st place in Regular Season (`an_standings`), or 2nd place if the champion also won the RS.
+ */
+export async function resolveSupercoppaMatchup(
+  season: number,
+  teams: ScheduleTeamInfo[]
+): Promise<{ home: ScheduleTeamInfo; away: ScheduleTeamInfo } | null> {
+  const prevSeason = season - 1;
+  if (prevSeason < 1) return null;
+
+  const [trophyRes, standingsRes] = await Promise.all([
+    supabase
+      .from("team_trophies")
+      .select("team_id")
+      .eq("season_number", prevSeason)
+      .eq("trophy_type", "scudetto")
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("an_standings")
+      .select("team, points, goal_difference, goal_made")
+      .eq("stag", prevSeason)
+      .order("points", { ascending: false })
+      .order("goal_difference", { ascending: false })
+      .order("goal_made", { ascending: false })
+      .limit(2),
+  ]);
+
+  const championId = trophyRes.data?.team_id
+    ? String(trophyRes.data.team_id).trim().toUpperCase()
+    : null;
+  const topStandings = (standingsRes.data || []).map((r: any) =>
+    String(r.team).trim().toUpperCase()
+  );
+
+  if (!championId || topStandings.length < 2) return null;
+
+  const challengerId =
+    topStandings[0] === championId ? topStandings[1] : topStandings[0];
+
+  const byId = new Map(teams.map((t) => [t.teamId.toUpperCase(), t]));
+  const home = byId.get(championId);
+  const away = byId.get(challengerId);
+  if (!home || !away) return null;
+
+  return { home, away };
+}
+
+/**
+ * Builds the Supercoppa round (`week = 0`), scheduled 7 days before Giornata 1 Monday at 21:30.
+ */
+export function buildSupercoppaWeek(
+  home: ScheduleTeamInfo,
+  away: ScheduleTeamInfo,
+  week1MondayDateStr: string
+): GeneratedWeekSchedule {
+  const supercoppaDate = addDaysToDateStr(week1MondayDateStr, -7);
+  return {
+    week: SUPERCOPPA_WEEK,
+    isNeutralWeek: true,
+    mondayDate: supercoppaDate,
+    tuesdayDate: supercoppaDate,
+    matches: [
+      {
+        id: "W0-M1",
+        week: SUPERCOPPA_WEEK,
+        matchIndex: 0,
+        home: home.teamId,
+        away: away.teamId,
+        homeName: home.name,
+        awayName: away.name,
+        stadium: SUPERCOPPA_STADIUM_NAME,
+        is_neutral: true,
+        daySlot: "monday",
+        date: supercoppaDate,
+        match_time: "21:30",
+        referee: "Arbitro Federale",
+        weather: null,
+      },
+    ],
+  };
+}
+
+/**
+ * Re-applies a new global Start Monday date across all weeks (Supercoppa = -7 days before G1 Monday).
  */
 export function applyGlobalStartMondayToSchedule(
   weeks: GeneratedWeekSchedule[],
   startMondayDateStr: string
 ): GeneratedWeekSchedule[] {
-  return weeks.map((w, idx) => {
-    const mondayDate = addDaysToDateStr(startMondayDateStr, idx * 7);
-    const tuesdayDate = addDaysToDateStr(mondayDate, 1);
+  return weeks.map((w) => {
+    const mondayDate =
+      w.week === SUPERCOPPA_WEEK
+        ? addDaysToDateStr(startMondayDateStr, -7)
+        : addDaysToDateStr(startMondayDateStr, (w.week - 1) * 7);
+    const tuesdayDate =
+      w.week === SUPERCOPPA_WEEK ? mondayDate : addDaysToDateStr(mondayDate, 1);
     return {
       ...w,
       mondayDate,
@@ -375,7 +466,9 @@ export function verifyGeneratedSchedule(
     const opponentsSet = new Set<string>();
     const sequence: TeamWeekRoleItem[] = [];
 
-    const sortedWeeks = [...weeks].sort((a, b) => a.week - b.week);
+    const sortedWeeks = [...weeks]
+      .filter((w) => w.week !== SUPERCOPPA_WEEK)
+      .sort((a, b) => a.week - b.week);
 
     for (const w of sortedWeeks) {
       const match = w.matches.find(

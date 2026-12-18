@@ -262,7 +262,7 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
               : ""
           }`}
         />
-        <span>G{activeDeadline.week}:</span>
+        <span>{activeDeadline.week === 0 ? "Supercoppa:" : `G${activeDeadline.week}:`}</span>
         {isClosed ? (
           <span className="uppercase tracking-wider text-[10px]">Chiuse</span>
         ) : (
@@ -323,8 +323,9 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
               </Badge>
 
               <span className="text-xs font-bold text-muted-foreground">
-                {activeDeadline.description || `Giornata ${activeDeadline.week}`} • Stagione{" "}
-                {activeDeadline.stag}
+                {activeDeadline.description ||
+                  (activeDeadline.week === 0 ? "Supercoppa" : `Giornata ${activeDeadline.week}`)}{" "}
+                • Stagione {activeDeadline.stag}
               </span>
             </div>
 
@@ -469,7 +470,7 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
                 <Input
                   id="week-input"
                   type="number"
-                  min={1}
+                  min={0}
                   max={38}
                   value={editWeek}
                   onChange={(e) => setEditWeek(Number(e.target.value))}

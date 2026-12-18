@@ -53,6 +53,7 @@ const CITY_COORDS: Record<string, Coordinates> = {
   lisboa: { lat: 38.7223, lon: -9.1393 },
   vicenza: { lat: 45.5455, lon: 11.5354 },
   venezia: { lat: 45.4408, lon: 12.3155 },
+  castrocaro: { lat: 44.1819, lon: 11.9469 },
 };
 
 const ALL_WEATHER: WeatherOption[] = [
@@ -336,8 +337,11 @@ Deno.serve(async (req: Request) => {
       }
 
       const isNeutral = Boolean(match.is_neutral);
+      const stadiumLower = (match.stadium || "").toLowerCase();
       const city = isNeutral
-        ? "Venezia"
+        ? stadiumLower.includes("mazo") || stadiumLower.includes("castrocaro")
+          ? "Castrocaro"
+          : "Venezia"
         : cityByTeam.get(match.home.toUpperCase().trim()) || "";
 
       if (!city) {

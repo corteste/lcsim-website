@@ -403,7 +403,7 @@ export const FoglioCommento: React.FC = () => {
                 <SelectContent>
                   {(availableData.weeksBySeason[selectedSeason] || [1]).map((w) => (
                     <SelectItem key={w} value={String(w)} className="text-xs font-semibold">
-                      Giornata {w}
+                      {w === 0 ? "Supercoppa" : `Giornata ${w}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -426,7 +426,11 @@ export const FoglioCommento: React.FC = () => {
             )}
             <div className="min-w-0 text-xs">
               <div className="font-bold text-foreground flex items-center gap-1.5">
-                <span>Stato Consegna Giornata {selectedWeek}</span>
+                <span>
+                  {selectedWeek === 0
+                    ? "Stato Consegna Supercoppa"
+                    : `Stato Consegna Giornata ${selectedWeek}`}
+                </span>
                 {deadlineInfo.description && (
                   <span className="text-muted-foreground font-normal">({deadlineInfo.description})</span>
                 )}
