@@ -7,25 +7,61 @@ import { Trophy, Star, Crown, ChevronLeft, ChevronRight, Loader2, Sparkles, Shie
 import { SUPABASE_STORAGE_URL } from "@/constants/App";
 import { getRoleColor, getPlayerImage } from "@/utils/functions";
 import { fetchAvailableTotwWeeks, fetchTotwForWeek, TotwResult, TotwPlayer } from "@/services/totwService";
+import { fetchCurrentSeasonInfo } from "@/services/seasonService";
 
 interface TotwPitchProps {
   initialSeason?: number;
+  availableSeasons?: number[];
   initialWeek?: number;
   onSelectPlayer?: (playerId: number) => void;
 }
 
-export function TotwPitch({ initialSeason = 11, initialWeek, onSelectPlayer }: TotwPitchProps) {
-  const [season, setSeason] = useState<number>(initialSeason);
+export function TotwPitch({
+  initialSeason,
+  availableSeasons: availableSeasonsProp,
+  initialWeek,
+  onSelectPlayer,
+}: TotwPitchProps) {
+  const [season, setSeason] = useState<number | null>(initialSeason ?? null);
+  const [seasonsList, setSeasonsList] = useState<number[]>(availableSeasonsProp ?? []);
   const [availableWeeks, setAvailableWeeks] = useState<number[]>([]);
-  const [selectedWeek, setSelectedWeek] = useState<number>(1);
+  const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
   const [totwData, setTotwData] = useState<TotwResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Available seasons in the system
-  const seasonsList = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+  // Sync seasons list and initial season from parent props or fetch dynamically from DB
+  useEffect(() => {
+    if (availableSeasonsProp && availableSeasonsProp.length > 0) {
+      setSeasonsList(availableSeasonsProp);
+    }
+    if (initialSeason !== undefined && season === null) {
+      setSeason(initialSeason);
+    }
+  }, [initialSeason, availableSeasonsProp, season]);
+
+  useEffect(() => {
+    if (initialSeason !== undefined && availableSeasonsProp && availableSeasonsProp.length > 0) {
+      return;
+    }
+    let isCancelled = false;
+    fetchCurrentSeasonInfo()
+      .then((info) => {
+        if (isCancelled) return;
+        setSeasonsList((prev) => (prev.length > 0 ? prev : info.availableSeasons));
+        setSeason((prev) => (prev !== null ? prev : info.currentSeason));
+      })
+      .catch((err) => {
+        console.error("Errore caricamento stagioni TOTW:", err);
+        if (!isCancelled) setIsLoading(false);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [initialSeason, availableSeasonsProp]);
 
   // Load available weeks whenever season changes
   useEffect(() => {
+    if (season === null) return;
     let isCancelled = false;
     async function loadWeeks() {
       setIsLoading(true);
@@ -34,31 +70,30 @@ export function TotwPitch({ initialSeason = 11, initialWeek, onSelectPlayer }: T
 
       setAvailableWeeks(weeks);
 
+      if (weeks.length === 0) {
+        setSelectedWeek(null);
+        setTotwData(null);
+        setIsLoading(false);
+        return;
+      }
+
       // Determine initial week to pick
-      let targetW = 1;
+      let targetW = weeks[weeks.length - 1];
       if (initialWeek && weeks.includes(initialWeek)) {
         targetW = initialWeek;
-      } else if (weeks.length > 0) {
-        // Pick latest played week by default
-        targetW = weeks[weeks.length - 1];
       }
       setSelectedWeek(targetW);
-
-      // If no weeks found in season 11, fallback to 10
-      if (weeks.length === 0 && season === 11) {
-        setSeason(10);
-      }
     }
 
     loadWeeks();
     return () => {
       isCancelled = true;
     };
-  }, [season]);
+  }, [season, initialWeek]);
 
   // Load TOTW for the selected week
   useEffect(() => {
-    if (!selectedWeek) return;
+    if (season === null || selectedWeek === null) return;
     let isCancelled = false;
     async function loadTotw() {
       setIsLoading(true);
@@ -74,7 +109,7 @@ export function TotwPitch({ initialSeason = 11, initialWeek, onSelectPlayer }: T
     };
   }, [season, selectedWeek]);
 
-  const currentWeekIdx = availableWeeks.indexOf(selectedWeek);
+  const currentWeekIdx = selectedWeek !== null ? availableWeeks.indexOf(selectedWeek) : -1;
   const hasPrev = currentWeekIdx > 0;
   const hasNext = currentWeekIdx >= 0 && currentWeekIdx < availableWeeks.length - 1;
 
@@ -116,7 +151,11 @@ export function TotwPitch({ initialSeason = 11, initialWeek, onSelectPlayer }: T
           {/* SEASON & WEEK SELECTORS */}
           <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center">
             {/* Season select */}
-            <Select value={String(season)} onValueChange={(val) => setSeason(Number(val))}>
+            <Select
+              value={season !== null ? String(season) : ""}
+              onValueChange={(val) => setSeason(Number(val))}
+              disabled={seasonsList.length === 0}
+            >
               <SelectTrigger className="w-[125px] h-9 text-xs font-bold bg-background">
                 <SelectValue placeholder="Stagione" />
               </SelectTrigger>
@@ -143,11 +182,12 @@ export function TotwPitch({ initialSeason = 11, initialWeek, onSelectPlayer }: T
               </Button>
 
               <Select
-                value={String(selectedWeek)}
+                value={selectedWeek !== null ? String(selectedWeek) : ""}
                 onValueChange={(val) => setSelectedWeek(Number(val))}
+                disabled={availableWeeks.length === 0}
               >
                 <SelectTrigger className="w-[110px] h-7 text-xs font-bold border-none bg-transparent shadow-none px-2">
-                  <SelectValue placeholder="Giornata" />
+                  <SelectValue placeholder="Nessuna giornata" />
                 </SelectTrigger>
                 <SelectContent>
                   {availableWeeks.map((w) => (
