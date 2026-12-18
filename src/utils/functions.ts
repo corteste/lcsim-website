@@ -188,16 +188,15 @@ export const getContractStatus = (team: string) => {
  * @param team Nome del team
  * @returns 
  */
-export const getWeatherIcon = (weather: string) => {
-  if (weather == "Soleggiato")
-    return "☀️";
-  if (weather == "Nuvoloso")
-    return "☁️";
-  if (weather == "Pioggia")
-    return "🌧️";
-  if (weather == "Neve")
-    return "🌨️";
-} 
+export const getWeatherIcon = (weather?: string | null) => {
+  const normalized = (weather || "").trim().toLowerCase();
+  if (normalized === "sereno" || normalized === "soleggiato") return "☀️";
+  if (normalized === "parz. sereno" || normalized === "parzialmente sereno") return "⛅";
+  if (normalized === "nuvoloso") return "☁️";
+  if (normalized === "pioggia") return "🌧️";
+  if (normalized === "neve") return "🌨️";
+  return "";
+};
 
 /**
  * Funzione che ritorna il percorso della miniface del giocatore

@@ -24,7 +24,7 @@ export interface GeneratedMatchItem {
   date: string; // YYYY-MM-DD
   match_time: string; // HH:mm
   referee: string;
-  weather: string;
+  weather: string | null;
 }
 
 export interface GeneratedWeekSchedule {
@@ -305,7 +305,7 @@ export function generateBalancedSeasonSchedule(
             date: matchDate,
             match_time: matchTime,
             referee: "Arbitro Federale",
-            weather: "Sereno",
+            weather: null,
           };
         });
 
@@ -470,7 +470,7 @@ export async function saveGeneratedSeasonSchedule(
       date: m.date,
       match_time: m.match_time || "21:00",
       referee: m.referee || "Arbitro Federale",
-      weather: m.weather || "Sereno",
+      weather: m.weather || null,
     }))
   );
 
