@@ -4,6 +4,7 @@
 Per la panoramica completa del gioco, delle entità e delle regole, fai sempre riferimento a:
 - [PROJECT_CONTEXT.md](file:///d:/Users/Stefano/Documents/LCSIM_Website/lcsim-website/PROJECT_CONTEXT.md)
 - [PUNTI_APERTI.md](file:///d:/Users/Stefano/Documents/LCSIM_Website/lcsim-website/PUNTI_APERTI.md)
+- [HANDOFF_ROADMAP.md](file:///d:/Users/Stefano/Documents/LCSIM_Website/lcsim-website/HANDOFF_ROADMAP.md)
 
 ## Linee Guida Operative
 1. **Branching & Deploy**:

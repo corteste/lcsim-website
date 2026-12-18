@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Navbar from "@/components/Navbar";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -43,9 +44,9 @@ import { SUPABASE_STORAGE_URL } from "@/constants/App";
 import { supabase } from "@/supabaseClient";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { TotwPitch } from "@/components/stats/TotwPitch";
+import { fetchCurrentSeasonInfo } from "@/services/seasonService";
 
 const PLAYERS_PER_PAGE = 10;
-const CURRENT_SEASON = 9;
 
 type StatCategory =
   | "goalscorers"
@@ -253,20 +254,36 @@ const Statistiche = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [startersMap, setStartersMap] = useState<Map<number, number>>(new Map());
 
+  const { data: seasonInfo, isLoading: loadingSeason } = useQuery({
+    queryKey: ["currentSeasonInfo"],
+    queryFn: fetchCurrentSeasonInfo,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const currentSeason = seasonInfo?.currentSeason;
+  const availableSeasons = seasonInfo?.availableSeasons;
+
   // Calcolo presenze da titolare per stagione attiva (Punto #52)
   useEffect(() => {
+    if (!currentSeason) {
+      setStartersMap(new Map());
+      return;
+    }
+
+    let isCancelled = false;
     async function loadStarters() {
       try {
         const { data, error } = await supabase
           .from("as_player_stat")
           .select("ID, MINUTI, SUB")
-          .eq("STAG", CURRENT_SEASON);
+          .eq("STAG", currentSeason);
 
         if (error) {
           console.error("Errore caricamento partenze da titolare:", error);
           return;
         }
 
+        if (isCancelled) return;
         const map = new Map<number, number>();
         (data || []).forEach((row: any) => {
           const pId = Number(row.ID);
@@ -283,7 +300,10 @@ const Statistiche = () => {
     }
 
     loadStarters();
-  }, []);
+    return () => {
+      isCancelled = true;
+    };
+  }, [currentSeason]);
 
   // Navigazione alla scheda unificata calciatore
   const handleSelectPlayer = (playerStat: PlayerStatsSum) => {
@@ -299,7 +319,7 @@ const Statistiche = () => {
 
   const { teams } = getTeams();
   const { playersStats, loading: loadingStats } = getPlayersSumStats(
-    CURRENT_SEASON,
+    currentSeason,
     null,
     null
   );
@@ -411,7 +431,7 @@ const Statistiche = () => {
                 LCSIM Ufficiale • Serie A
               </span>
               <span className="text-[11px] sm:text-xs text-muted-foreground font-semibold">
-                Stagione 11 (In corso)
+                {currentSeason ? `Stagione ${currentSeason} (In corso)` : "Stagione in corso"}
               </span>
             </div>
             <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight flex items-center gap-2 sm:gap-3">
@@ -464,7 +484,11 @@ const Statistiche = () => {
         </div>
 
         {currentTab === "totw" ? (
-          <TotwPitch onSelectPlayer={handleSelectPlayerById} />
+          <TotwPitch
+            initialSeason={currentSeason}
+            availableSeasons={availableSeasons}
+            onSelectPlayer={handleSelectPlayerById}
+          />
         ) : (
           <>
         {/* TELEMETRY KPI SUMMARY WIDGETS */}
@@ -905,10 +929,49 @@ const Statistiche = () => {
 
           {/* Table Content */}
           <div className="p-0 overflow-x-auto">
-            {loadingStats ? (
+            {loadingStats || loadingSeason ? (
               <div className="p-12 text-center text-muted-foreground">
                 Caricamento statistiche del campionato in corso...
               </div>
+            ) : playersStats.length === 0 ? (
+              <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase text-muted-foreground tracking-wider select-none">
+                    <th className="py-3 px-3 text-center w-14">Pos.</th>
+                    <th className="py-3 px-3">Giocatore</th>
+                    <th className="py-3 px-2 text-center w-14">Ruolo</th>
+                    <th className="py-3 px-3">Squadra</th>
+                    <th className="py-3 px-3 text-center w-20">Presenze</th>
+                    <th className="py-3 px-4 text-right">Dettaglio Rendimento</th>
+                    <th className="py-3 px-4 text-right font-black w-28">
+                      {activeCategory.shortLabel}
+                    </th>
+                    <th className="py-3 px-3 text-right w-20">Azione</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colSpan={8} className="py-12 px-4 text-center whitespace-normal">
+                      <div className="max-w-md mx-auto space-y-2.5">
+                        <p className="text-sm font-semibold text-foreground">
+                          Nessuna partita ancora disputata nella Stagione {currentSeason ?? "corrente"}.
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Le statistiche si popoleranno automaticamente al caricamento delle prime partite.
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate("/archivio/stagioni")}
+                          className="h-8 text-xs font-semibold mt-1"
+                        >
+                          Consulta le stagioni passate nell'Archivio
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             ) : filteredStats.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground">
                 Nessun calciatore trovato con i filtri selezionati.
