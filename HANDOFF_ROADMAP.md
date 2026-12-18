@@ -22,13 +22,12 @@ Versione del 14 dicembre 2026, riordinata per fasi di sviluppo.
 - Finché la S11 non ha partite, mostrare la tabella vuota.
 - **Stato:** implementato tramite `fetchCurrentSeasonInfo()` in `src/services/seasonService.ts` (stagione corrente dinamica dal DB senza numeri fissi), aggiornati `src/pages/Statistiche.tsx` (tabella vuota con link all'Archivio se la stagione corrente non ha partite) e `src/components/stats/TotwPitch.tsx` (stagioni dinamiche senza fallback fisso).
 
-### 1.2 Archivio stagioni
+### 1.2 Archivio stagioni (Completato)
 - Titolari, sostituti e posizioni in campo sono sbagliati: la pagina è stata creata prima del caricamento dei titolari.
 - Ogni partita deve mostrare la propria formazione, con le posizioni indicate nei dati caricati.
 - Se per i sostituti mancano dati diretti, proposta: ricavare i subentrati dalle statistiche della partita.
-
-### 1.3 Parser e ammonizioni
-- Verificare su una partita con ammonizione ed espulsione che vengano riconosciute e aggiornino diffide e squalifiche. Se no, correggere.
+- **Stato:** importati su `public.as_player_stat` titolari (`SUB = false`) e ruoli giocati (`POS_GIOCATA`) per S1–S10 dal foglio Excel storico (11.801 / 11.814 match-giocatore abbinati; S6–S10 al 100%, 13 disallineamenti minori nelle S1–S5 con 10 titolari abbinati; restanti giocatori marcati `SUB = true, POS_GIOCATA = 'SOS'`, 0 valori nulli). Salvati migrazione e rollback in `supabase/migrations/20261218_import_historical_starters_s1_s10*.sql`. Aggiornato `src/components/schedule/SeasonCalendarBoard.tsx` con badge modulo ricavato (`Modulo ...`), posizionamento simmetrico per ruoli di fascia duplicati, tooltip basato su `POS_GIOCATA` effettivo (con gestione sicura di valori nulli) e badge eventi (`gol`, `assist`, `cartellini`) per i subentrati in panchina.
+- **Punto aperto:** riconciliare i 13 ID titolari mancanti/disallineati nelle S1–S5 tra `Titolari_LCSIM.xlsx` e `public.as_player_stat` (`S5 W4 ACF 50391`, `S5 W12/W13 BLA 50242`, `S5 W13 ALV 50265`, `S4 W9 APD 50315`, `S3 W5 ACD 50140`, `S3 W10 VFC 50229`, `S2 W2 PAN 50249`, `S2 W5 PAN 50018`, `S2 W9 ACD 50079`, `S2 W10 PRO 50007`, `S2 W13 PRO 50120`, `S1 W3 GAP 50090`).
 
 ### 1.4 Gestione squadra
 - Con modifiche non salvate, popup "Attenzione! Modifiche non salvate" con i pulsanti "Salva ed esci" ed "Esci senza salvare". Proposta: aggiungere "Annulla".

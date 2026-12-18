@@ -1876,8 +1876,17 @@ Evoluzione del Banner Globale in Cima al Sito (sotto la Navbar):
 ---
 
 ## 📌 90. Sezione Note nella Pagina Tattica
-- **Stato**: 🟡 Da Progettare / In Backlog
+- **Stato**: 🟢 Completato & Rilasciato (Tab Note in `/mia-squadra/tattica` con note multiple, autosalvataggio e colonna `coach_notes` su `an_team_tactic` — commit `a255de1`)
 - **Priorità**: Media
-- **Moduli & Tabelle coinvolte**: `src/pages/Tattica.tsx`, `an_team_tactic`, `team_formation_history`
+- **Moduli & Tabelle coinvolte**: `src/pages/Tattica.tsx`, `src/components/tactics/TacticsNotesTab.tsx`, `src/types/tactics.ts`, `an_team_tactic`
 - **Descrizione**:
   - Inserire una sezione dedicata alle note nella pagina `/mia-squadra/tattica` per consentire ai manager di annotare indicazioni o promemoria tattici (da definire modalità di salvataggio e visibilità prima dell'implementazione).
+
+---
+
+## 📌 91. Hover Statistiche Rapide sui Giocatori in Probabili Formazioni
+- **Stato**: 🟡 Da Progettare / In Backlog
+- **Priorità**: Media
+- **Moduli & Tabelle coinvolte**: `src/pages/FoglioCommento.tsx`, `src/services/foglioCommentoService.ts`, `as_player_stat`, `view_player_season_summary`
+- **Descrizione**:
+  - In `/probabili-formazioni` (`FoglioCommento.tsx`), passando il mouse in hover su un giocatore (campo 2D / panchina), aprire un piccolo prospetto (tooltip/hover card) con alcune statistiche sintetiche, ad esempio media voto, gol e assist.
