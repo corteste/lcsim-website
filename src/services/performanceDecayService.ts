@@ -1,5 +1,9 @@
 import { supabase } from "@/supabaseClient";
 import { calcOverall } from "@/utils/playerOvrCalculator";
+import {
+  fetchEmbargoedTeamMatchKeys,
+  isTeamStatEmbargoed,
+} from "@/utils/matchEmbargo";
 
 export const PERFORMANCE_DECAY_ATTRIBUTES = [
   // Portiere (5)
@@ -119,33 +123,47 @@ export async function calculatePerformanceDecaySimulation(
   }
 
   // 2. Carica partite disputate dai club per la stagione indicata (esclusa Supercoppa WEEK = 0)
-  const { data: teamStatsData, error: teamStatsError } = await supabase
-    .from("as_team_stat")
-    .select("WEEK, ID")
-    .eq("STAG", season)
-    .gt("WEEK", 0);
+  // e l'elenco delle partite ancora sotto embargo (unlock_at > NOW())
+  const [teamStatsRes, playerStatsRes, embargoedKeys] = await Promise.all([
+    supabase
+      .from("as_team_stat")
+      .select("WEEK, ID")
+      .eq("STAG", season)
+      .gt("WEEK", 0),
+    supabase
+      .from("as_player_stat")
+      .select("WEEK, ID, MINUTI, TEAM_ID")
+      .eq("STAG", season)
+      .gt("WEEK", 0),
+    fetchEmbargoedTeamMatchKeys({ season }),
+  ]);
 
-  if (teamStatsError) {
-    throw new Error(`Errore caricamento as_team_stat: ${teamStatsError.message}`);
+  if (teamStatsRes.error) {
+    throw new Error(`Errore caricamento as_team_stat: ${teamStatsRes.error.message}`);
   }
 
-  // 3. Carica tabellini individuali dei calciatori per la stagione (esclusa Supercoppa WEEK = 0)
-  const { data: playerStatsData, error: playerStatsError } = await supabase
-    .from("as_player_stat")
-    .select("WEEK, ID, MINUTI, TEAM_ID")
-    .eq("STAG", season)
-    .gt("WEEK", 0);
-
-  if (playerStatsError) {
-    throw new Error(`Errore caricamento as_player_stat: ${playerStatsError.message}`);
+  if (playerStatsRes.error) {
+    throw new Error(`Errore caricamento as_player_stat: ${playerStatsRes.error.message}`);
   }
 
-  // Mappa delle settimane giocate da ciascun club
+  const teamStatsData = teamStatsRes.data;
+  const playerStatsData = playerStatsRes.data;
+
+  // Mappa squadra attuale per fallback su eventuali righe prive di TEAM_ID storico
+  const playerCurrentTeamMap = new Map<number, string>();
+  (playersData || []).forEach((p: any) => {
+    const pid = Number(p["ID"]);
+    const sq = typeof p["Squadra"] === "string" ? p["Squadra"].trim() : "";
+    if (pid && sq) playerCurrentTeamMap.set(pid, sq);
+  });
+
+  // Mappa delle settimane giocate da ciascun club (solo partite sbloccate)
   const teamWeeksMap = new Map<string, number[]>();
   (teamStatsData || []).forEach((row: any) => {
     const teamId = String(row.ID || "").trim();
     const weekNum = Number(row.WEEK);
     if (!teamId || weekNum <= 0) return;
+    if (isTeamStatEmbargoed(embargoedKeys, season, weekNum, teamId)) return;
     if (!teamWeeksMap.has(teamId)) {
       teamWeeksMap.set(teamId, []);
     }
@@ -160,11 +178,14 @@ export async function calculatePerformanceDecaySimulation(
     weeks.sort((a, b) => a - b);
   });
 
-  // Mappa minuti per giocatore e settimana: `${playerId}_${week}` => minuti
+  // Mappa minuti per giocatore e settimana: `${playerId}_${week}` => minuti (solo partite sbloccate)
   const playerMinutesMap = new Map<string, number>();
   (playerStatsData || []).forEach((ps: any) => {
-    if (Number(ps.WEEK) <= 0) return;
-    const key = `${ps.ID}_${ps.WEEK}`;
+    const weekNum = Number(ps.WEEK);
+    if (weekNum <= 0) return;
+    const matchTeamId = ps.TEAM_ID || playerCurrentTeamMap.get(Number(ps.ID));
+    if (isTeamStatEmbargoed(embargoedKeys, season, weekNum, matchTeamId)) return;
+    const key = `${ps.ID}_${weekNum}`;
     playerMinutesMap.set(key, Number(ps.MINUTI) || 0);
   });
 

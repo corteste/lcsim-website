@@ -60,6 +60,10 @@ import {
   getHistoricalTeamMeta,
   HISTORICAL_TEAMS_META,
 } from "@/services/archiveService";
+import {
+  fetchEmbargoedTeamMatchKeys,
+  isTeamStatEmbargoed,
+} from "@/utils/matchEmbargo";
 
 interface RawTeamStatRow {
   STAG: number;
@@ -304,17 +308,24 @@ async function fetchAllTeamStatsData(): Promise<{
     from += pageSize;
   }
 
-  const { data: teamsData, error: teamsError } = await supabase
-    .from("an_team")
-    .select("TEAM_ID, NAME, NAME_ABBR, MANAGER, ACTIVE, scudetto, supercoppa");
+  const [teamsRes, embargoedKeys] = await Promise.all([
+    supabase
+      .from("an_team")
+      .select("TEAM_ID, NAME, NAME_ABBR, MANAGER, ACTIVE, scudetto, supercoppa"),
+    fetchEmbargoedTeamMatchKeys({ maxSeason: 10 }),
+  ]);
 
-  if (teamsError) {
-    console.error("Errore caricamento an_team:", teamsError);
+  if (teamsRes.error) {
+    console.error("Errore caricamento an_team:", teamsRes.error);
   }
 
+  const unlockedStatRows = allStatRows.filter(
+    (r) => !isTeamStatEmbargoed(embargoedKeys, Number(r.STAG), Number(r.WEEK), r.ID)
+  );
+
   return {
-    statRows: allStatRows,
-    dbTeams: (teamsData || []) as DbTeamRow[],
+    statRows: unlockedStatRows,
+    dbTeams: (teamsRes.data || []) as DbTeamRow[],
   };
 }
 

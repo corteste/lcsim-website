@@ -60,6 +60,11 @@ import {
   getHistoricalTeamMeta,
   HISTORICAL_TEAMS_META,
 } from "@/services/archiveService";
+import { fetchCurrentSeasonInfo } from "@/services/seasonService";
+import {
+  fetchEmbargoedTeamMatchKeys,
+  isTeamStatEmbargoed,
+} from "@/utils/matchEmbargo";
 
 interface RawTeamStatRow {
   STAG: number;
@@ -273,17 +278,15 @@ const TEAM_STAT_CATEGORIES: CategoryConfig[] = [
   },
 ];
 
-const CURRENT_STAG = 11;
-
-async function fetchCurrentSeasonTeamStatsData(): Promise<{
+async function fetchCurrentSeasonTeamStatsData(season: number): Promise<{
   statRows: RawTeamStatRow[];
   dbTeams: DbTeamRow[];
 }> {
-  const [statRes, teamsRes, scheduleRes] = await Promise.all([
+  const [statRes, teamsRes, embargoedKeys] = await Promise.all([
     supabase
       .from("as_team_stat")
       .select("*")
-      .eq("STAG", CURRENT_STAG)
+      .eq("STAG", season)
       .gt("WEEK", 0)
       .order("WEEK", { ascending: true })
       .order("ID", { ascending: true }),
@@ -292,40 +295,20 @@ async function fetchCurrentSeasonTeamStatsData(): Promise<{
       .select("TEAM_ID, NAME, NAME_ABBR, MANAGER, ACTIVE, scudetto, supercoppa")
       .eq("ACTIVE", true)
       .order("NAME", { ascending: true }),
-    supabase
-      .from("an_schedule")
-      .select("week, home, away, unlock_at")
-      .eq("stag", CURRENT_STAG)
-      .gt("week", 0),
+    fetchEmbargoedTeamMatchKeys({ season }),
   ]);
 
   if (statRes.error) {
-    console.error("Errore caricamento as_team_stat S11:", statRes.error);
+    console.error(`Errore caricamento as_team_stat S${season}:`, statRes.error);
   }
   if (teamsRes.error) {
     console.error("Errore caricamento an_team:", teamsRes.error);
   }
-  if (scheduleRes.error) {
-    console.error("Errore caricamento an_schedule S11:", scheduleRes.error);
-  }
-
-  const nowMs = Date.now();
-  const embargoedKeys = new Set<string>();
-  (scheduleRes.data || []).forEach((m: any) => {
-    if (m.unlock_at && new Date(m.unlock_at).getTime() > nowMs) {
-      const weekNum = Number(m.week);
-      const homeId = String(m.home || "").trim().toUpperCase();
-      const awayId = String(m.away || "").trim().toUpperCase();
-      if (homeId) embargoedKeys.add(`${weekNum}::${homeId}`);
-      if (awayId) embargoedKeys.add(`${weekNum}::${awayId}`);
-    }
-  });
 
   const statRows = ((statRes.data || []) as RawTeamStatRow[]).filter((r) => {
     const weekNum = Number(r.WEEK);
     if (weekNum <= 0) return false;
-    const teamId = String(r.ID || "").trim().toUpperCase();
-    return !embargoedKeys.has(`${weekNum}::${teamId}`);
+    return !isTeamStatEmbargoed(embargoedKeys, season, weekNum, r.ID);
   });
 
   return {
@@ -429,11 +412,22 @@ export default function StatisticheSquadre() {
   const [selectedTeam, setSelectedTeam] = useState<AggregatedTeamStats | null>(null);
   const [modalTab, setModalTab] = useState<"overview" | "seasons" | "matches">("overview");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["as_team_stat_s11"],
-    queryFn: fetchCurrentSeasonTeamStatsData,
+  const { data: seasonInfo, isLoading: loadingSeason } = useQuery({
+    queryKey: ["currentSeasonInfo"],
+    queryFn: fetchCurrentSeasonInfo,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const currentSeason = seasonInfo?.currentSeason;
+
+  const { data, isLoading: loadingStats } = useQuery({
+    queryKey: ["as_team_stat_season", currentSeason],
+    queryFn: () => fetchCurrentSeasonTeamStatsData(currentSeason!),
+    enabled: Boolean(currentSeason),
     staleTime: 2 * 60 * 1000,
   });
+
+  const isLoading = loadingSeason || loadingStats;
 
   const statRows = data?.statRows ?? [];
   const dbTeams = data?.dbTeams ?? [];
@@ -447,7 +441,7 @@ export default function StatisticheSquadre() {
     });
   }, [statRows]);
 
-  // Aggregate stats per active team for the current season (Stagione 11)
+  // Aggregate stats per active team for the current season
   const aggregatedTeams = useMemo<AggregatedTeamStats[]>(() => {
     return dbTeams.map((team) => {
       const teamCode = team.TEAM_ID.trim().toUpperCase();
@@ -580,11 +574,13 @@ export default function StatisticheSquadre() {
         }))
         .sort((a, b) => b.matches - a.matches || b.avgRating - a.avgRating);
 
+      const seasonNumber = currentSeason ?? 11;
+
       const seasonBreakdowns: SeasonBreakdown[] =
         matches > 0
           ? [
               {
-                stag: CURRENT_STAG,
+                stag: seasonNumber,
                 teamCode,
                 matches,
                 avgRating: avgVoto,
@@ -604,7 +600,7 @@ export default function StatisticheSquadre() {
         franchiseCode: teamCode,
         displayName: team.NAME,
         eraCodes: [teamCode],
-        seasonsPlayed: [CURRENT_STAG],
+        seasonsPlayed: [seasonNumber],
         scudetti: Number(team.scudetto ?? 0),
         supercoppe: Number(team.supercoppa ?? 0),
         matches,
@@ -667,7 +663,7 @@ export default function StatisticheSquadre() {
         matchRows: rows,
       };
     });
-  }, [dbTeams, filteredRawRows]);
+  }, [dbTeams, filteredRawRows, currentSeason]);
 
   // Dynamic percentage share data based on selected category & statMode
   const statShareData = useMemo(() => {
@@ -906,7 +902,7 @@ export default function StatisticheSquadre() {
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5" />
-                Serie A • Stagione 11
+                Serie A • Stagione {currentSeason ?? "—"}
               </span>
               <span className="text-xs text-muted-foreground">
                 Statistiche Ufficiali di Squadra • Campionato in Corso
