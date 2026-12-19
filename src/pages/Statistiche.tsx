@@ -273,25 +273,37 @@ const Statistiche = () => {
     let isCancelled = false;
     async function loadStarters() {
       try {
-        const { data, error } = await supabase
-          .from("as_player_stat")
-          .select("ID, MINUTI, SUB")
-          .eq("STAG", currentSeason);
-
-        if (error) {
-          console.error("Errore caricamento partenze da titolare:", error);
-          return;
-        }
-
-        if (isCancelled) return;
+        const pageSize = 1000;
         const map = new Map<number, number>();
-        (data || []).forEach((row: any) => {
-          const pId = Number(row.ID);
-          const isStarter = !row.SUB && Number(row.MINUTI || 0) > 0;
-          if (isStarter) {
-            map.set(pId, (map.get(pId) || 0) + 1);
+        let from = 0;
+
+        while (true) {
+          const { data, error } = await supabase
+            .from("view_player_stats")
+            .select("ID, MINUTI, SUB")
+            .eq("STAG", currentSeason)
+            .gt("WEEK", 0)
+            .gt("MINUTI", 0)
+            .range(from, from + pageSize - 1);
+
+          if (error) {
+            console.error("Errore caricamento partenze da titolare:", error);
+            return;
           }
-        });
+
+          if (isCancelled) return;
+          const rows = data || [];
+          rows.forEach((row: any) => {
+            const pId = Number(row.ID);
+            const isStarter = !row.SUB && Number(row.MINUTI || 0) > 0;
+            if (isStarter) {
+              map.set(pId, (map.get(pId) || 0) + 1);
+            }
+          });
+
+          if (rows.length < pageSize) break;
+          from += pageSize;
+        }
 
         setStartersMap(map);
       } catch (err) {

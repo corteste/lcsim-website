@@ -67,9 +67,10 @@ async function getTeamNameMap(): Promise<Map<string, string>> {
 export async function fetchAvailableTotwWeeks(season: number): Promise<number[]> {
   try {
     const { data, error } = await supabase
-      .from("as_player_stat")
+      .from("view_player_stats")
       .select("WEEK")
       .eq("STAG", season)
+      .gt("WEEK", 0)
       .not("VOTO", "is", null)
       .gt("MINUTI", 0);
 
@@ -83,6 +84,7 @@ export async function fetchAvailableTotwWeeks(season: number): Promise<number[]>
 }
 
 export async function fetchTotwForWeek(season: number, week: number): Promise<TotwResult | null> {
+  if (week <= 0) return null;
   try {
     const { data, error } = await supabase
       .from("view_player_stats")

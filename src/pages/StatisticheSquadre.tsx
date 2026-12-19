@@ -279,11 +279,12 @@ async function fetchCurrentSeasonTeamStatsData(): Promise<{
   statRows: RawTeamStatRow[];
   dbTeams: DbTeamRow[];
 }> {
-  const [statRes, teamsRes] = await Promise.all([
+  const [statRes, teamsRes, scheduleRes] = await Promise.all([
     supabase
       .from("as_team_stat")
       .select("*")
       .eq("STAG", CURRENT_STAG)
+      .gt("WEEK", 0)
       .order("WEEK", { ascending: true })
       .order("ID", { ascending: true }),
     supabase
@@ -291,6 +292,11 @@ async function fetchCurrentSeasonTeamStatsData(): Promise<{
       .select("TEAM_ID, NAME, NAME_ABBR, MANAGER, ACTIVE, scudetto, supercoppa")
       .eq("ACTIVE", true)
       .order("NAME", { ascending: true }),
+    supabase
+      .from("an_schedule")
+      .select("week, home, away, unlock_at")
+      .eq("stag", CURRENT_STAG)
+      .gt("week", 0),
   ]);
 
   if (statRes.error) {
@@ -299,9 +305,31 @@ async function fetchCurrentSeasonTeamStatsData(): Promise<{
   if (teamsRes.error) {
     console.error("Errore caricamento an_team:", teamsRes.error);
   }
+  if (scheduleRes.error) {
+    console.error("Errore caricamento an_schedule S11:", scheduleRes.error);
+  }
+
+  const nowMs = Date.now();
+  const embargoedKeys = new Set<string>();
+  (scheduleRes.data || []).forEach((m: any) => {
+    if (m.unlock_at && new Date(m.unlock_at).getTime() > nowMs) {
+      const weekNum = Number(m.week);
+      const homeId = String(m.home || "").trim().toUpperCase();
+      const awayId = String(m.away || "").trim().toUpperCase();
+      if (homeId) embargoedKeys.add(`${weekNum}::${homeId}`);
+      if (awayId) embargoedKeys.add(`${weekNum}::${awayId}`);
+    }
+  });
+
+  const statRows = ((statRes.data || []) as RawTeamStatRow[]).filter((r) => {
+    const weekNum = Number(r.WEEK);
+    if (weekNum <= 0) return false;
+    const teamId = String(r.ID || "").trim().toUpperCase();
+    return !embargoedKeys.has(`${weekNum}::${teamId}`);
+  });
 
   return {
-    statRows: (statRes.data || []) as RawTeamStatRow[],
+    statRows,
     dbTeams: (teamsRes.data || []) as DbTeamRow[],
   };
 }
@@ -410,9 +438,10 @@ export default function StatisticheSquadre() {
   const statRows = data?.statRows ?? [];
   const dbTeams = data?.dbTeams ?? [];
 
-  // Filter rows by valid match played (MINUTI > 0 or VOTO != null)
+  // Filter rows by valid match played (MINUTI > 0 or VOTO != null) and exclude Supercoppa (WEEK <= 0)
   const filteredRawRows = useMemo(() => {
     return statRows.filter((r) => {
+      if (Number(r.WEEK) <= 0) return false;
       const isPlayed = (r.MINUTI !== null && Number(r.MINUTI) > 0) || r.VOTO !== null;
       return isPlayed;
     });

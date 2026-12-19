@@ -454,6 +454,7 @@ const PlayerDetails = ({ currentPlayer, onClose, defaultTab = "tutti", initialSt
           .from("view_player_stats")
           .select("STAG")
           .eq("ID", currentPlayer.ID)
+          .gt("WEEK", 0)
           .not("STAG", "is", null)
           .order("STAG", { ascending: false })
           .limit(1);
@@ -524,6 +525,7 @@ const PlayerDetails = ({ currentPlayer, onClose, defaultTab = "tutti", initialSt
           .from("view_player_stats")
           .select("*")
           .eq("ID", Number(currentPlayer.ID))
+          .gt("WEEK", 0)
           .not("STAG", "is", null)
           .order("STAG", { ascending: true })
           .order("WEEK", { ascending: true });
@@ -547,7 +549,7 @@ const PlayerDetails = ({ currentPlayer, onClose, defaultTab = "tutti", initialSt
 
   // Calcolo statistiche stagionali vs carriera
   const seasonMatches = useMemo(() => {
-    return allMatches.filter((m) => Number(m.STAG) === Number(xpSeason));
+    return allMatches.filter((m) => Number(m.STAG) === Number(xpSeason) && Number(m.WEEK) > 0);
   }, [allMatches, xpSeason]);
 
   const activeMatches = statsScope === "season" ? seasonMatches : allMatches;

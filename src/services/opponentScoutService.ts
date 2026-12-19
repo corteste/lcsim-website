@@ -219,11 +219,12 @@ export async function fetchOpponentScoutData(opponentTeamId: string): Promise<Op
     const playerMap = new Map<number, Player>();
     rawRoster.forEach((p) => playerMap.set(Number(p.ID), p));
 
-    // 2. Ultimi incontri giocati & Calcolo Forma (V, N, P)
+    // 2. Ultimi incontri giocati & Calcolo Forma (V, N, P) - esclusa Supercoppa (week = 0)
     const { data: playedMatchesRows, error: pmErr } = await supabase
       .from("view_team_stats")
       .select("stag, week, home, away, home_gol, away_gol, home_minuti, home_team, away_team")
       .or(`home.eq.${opponentTeamId},away.eq.${opponentTeamId}`)
+      .gt("week", 0)
       .not("home_minuti", "is", null)
       .gt("home_minuti", 0)
       .order("stag", { ascending: false })
