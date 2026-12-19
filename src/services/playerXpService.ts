@@ -132,6 +132,7 @@ export function computePlayerSeasonXp(
   let gradeCount = 0;
 
   for (const row of matchRows) {
+    if (Number(row.WEEK) <= 0) continue;
     const minuti = Number(row.MINUTI) || 0;
     const voto = row.VOTO !== null && row.VOTO !== undefined ? Number(row.VOTO) : null;
     const { xpMin, xpVoto, totalXp } = calcSingleMatchXp(minuti, voto);
@@ -228,6 +229,7 @@ export async function fetchSeasonMatchStats(
       .from("view_player_stats")
       .select("STAG, WEEK, ID, VOTO, MINUTI")
       .eq("STAG", season)
+      .gt("WEEK", 0)
       .not("STAG", "is", null)
       .order("WEEK", { ascending: true });
 
@@ -340,6 +342,7 @@ export async function fetchTeamRoleDiscountEligibility(
         .from("an_schedule")
         .select("week, standings_processed")
         .eq("stag", referenceSeason)
+        .gte("week", 1)
         .lte("week", formatConfig.regularSeasonWeeks)
         .or("home.eq." + teamId + ",away.eq." + teamId);
 
@@ -357,9 +360,10 @@ export async function fetchTeamRoleDiscountEligibility(
 
     // 2. Recupera le statistiche di tutte le partite di Regular Season dei calciatori per la stagione di riferimento
     const { data: statsData, error: statsErr } = await supabase
-      .from("as_player_stat")
+      .from("view_player_stats")
       .select("ID, STAG, WEEK, POS_GIOCATA, SUB, MINUTI, VOTO")
       .eq("STAG", referenceSeason)
+      .gte("WEEK", 1)
       .lte("WEEK", formatConfig.regularSeasonWeeks)
       .in("ID", playerIds);
 

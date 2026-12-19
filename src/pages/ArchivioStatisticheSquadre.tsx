@@ -287,6 +287,7 @@ async function fetchAllTeamStatsData(): Promise<{
       .from("as_team_stat")
       .select("*")
       .lte("STAG", 10)
+      .gt("WEEK", 0)
       .order("STAG", { ascending: true })
       .order("WEEK", { ascending: true })
       .order("ID", { ascending: true })
@@ -440,9 +441,10 @@ export default function ArchivioStatisticheSquadre() {
     return Array.from(set).sort((a, b) => a - b);
   }, [statRows]);
 
-  // Filter rows by selectedSeason and valid match played (MINUTI > 0 or VOTO != null)
+  // Filter rows by selectedSeason, valid match played (MINUTI > 0 or VOTO != null), and exclude Supercoppa (WEEK <= 0)
   const filteredRawRows = useMemo(() => {
     return statRows.filter((r) => {
+      if (Number(r.WEEK) <= 0) return false;
       const isPlayed = (r.MINUTI !== null && Number(r.MINUTI) > 0) || r.VOTO !== null;
       if (!isPlayed) return false;
       if (selectedSeason !== "all" && Number(r.STAG) !== Number(selectedSeason)) {

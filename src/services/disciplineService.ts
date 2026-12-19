@@ -27,11 +27,12 @@ export async function getNextMatchWeek(teamId: string, season: number): Promise<
 
     if (deadline?.week) return deadline.week;
 
-    // 2. Controlla la prima partita non disputata a calendario
+    // 2. Controlla la prima partita non disputata a calendario (esclusa Supercoppa week = 0)
     const { data: schedule } = await supabase
       .from("an_schedule")
       .select("week, standings_processed")
       .eq("stag", season)
+      .gte("week", 1)
       .or(`home.eq.${teamId},away.eq.${teamId}`)
       .order("week", { ascending: true });
 
@@ -90,11 +91,12 @@ export async function fetchTeamDisciplinaryStatus(
   }
 
   try {
-    // 1. Recupera le giornate effettivamente giocate dalla squadra in questa stagione prima di targetWeek
+    // 1. Recupera le giornate effettivamente giocate dalla squadra in questa stagione prima di targetWeek (esclusa Supercoppa week = 0)
     const { data: schedData, error: schedErr } = await supabase
       .from("an_schedule")
       .select("week, standings_processed")
       .eq("stag", season)
+      .gte("week", 1)
       .lt("week", targetWeek)
       .or(`home.eq.${teamId},away.eq.${teamId}`)
       .order("week", { ascending: true });
@@ -126,11 +128,12 @@ export async function fetchTeamDisciplinaryStatus(
 
     const lastPlayedWeek = playedWeeks[playedWeeks.length - 1];
 
-    // 2. Recupera tutti i tabellini delle partite della stagione fino a lastPlayedWeek
+    // 2. Recupera tutti i tabellini delle partite della stagione fino a lastPlayedWeek (esclusa Supercoppa WEEK = 0)
     let query = supabase
       .from("as_player_stat")
       .select("ID, STAG, WEEK, GIALLI, ROSSI, MINUTI, VOTO")
       .eq("STAG", season)
+      .gte("WEEK", 1)
       .lte("WEEK", lastPlayedWeek)
       .order("WEEK", { ascending: true });
 

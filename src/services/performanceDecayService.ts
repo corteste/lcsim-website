@@ -118,21 +118,23 @@ export async function calculatePerformanceDecaySimulation(
     throw new Error(`Errore caricamento an_player: ${playersError.message}`);
   }
 
-  // 2. Carica partite disputate dai club per la stagione indicata
+  // 2. Carica partite disputate dai club per la stagione indicata (esclusa Supercoppa WEEK = 0)
   const { data: teamStatsData, error: teamStatsError } = await supabase
     .from("as_team_stat")
     .select("WEEK, ID")
-    .eq("STAG", season);
+    .eq("STAG", season)
+    .gt("WEEK", 0);
 
   if (teamStatsError) {
     throw new Error(`Errore caricamento as_team_stat: ${teamStatsError.message}`);
   }
 
-  // 3. Carica tabellini individuali dei calciatori per la stagione
+  // 3. Carica tabellini individuali dei calciatori per la stagione (esclusa Supercoppa WEEK = 0)
   const { data: playerStatsData, error: playerStatsError } = await supabase
     .from("as_player_stat")
     .select("WEEK, ID, MINUTI, TEAM_ID")
-    .eq("STAG", season);
+    .eq("STAG", season)
+    .gt("WEEK", 0);
 
   if (playerStatsError) {
     throw new Error(`Errore caricamento as_player_stat: ${playerStatsError.message}`);
@@ -142,12 +144,12 @@ export async function calculatePerformanceDecaySimulation(
   const teamWeeksMap = new Map<string, number[]>();
   (teamStatsData || []).forEach((row: any) => {
     const teamId = String(row.ID || "").trim();
-    if (!teamId) return;
+    const weekNum = Number(row.WEEK);
+    if (!teamId || weekNum <= 0) return;
     if (!teamWeeksMap.has(teamId)) {
       teamWeeksMap.set(teamId, []);
     }
     const currentList = teamWeeksMap.get(teamId)!;
-    const weekNum = Number(row.WEEK);
     if (!currentList.includes(weekNum)) {
       currentList.push(weekNum);
     }
@@ -161,6 +163,7 @@ export async function calculatePerformanceDecaySimulation(
   // Mappa minuti per giocatore e settimana: `${playerId}_${week}` => minuti
   const playerMinutesMap = new Map<string, number>();
   (playerStatsData || []).forEach((ps: any) => {
+    if (Number(ps.WEEK) <= 0) return;
     const key = `${ps.ID}_${ps.WEEK}`;
     playerMinutesMap.set(key, Number(ps.MINUTI) || 0);
   });

@@ -183,6 +183,7 @@ export const PlayerSeasonalStatsComparison: React.FC<PlayerSeasonalStatsComparis
           .from("view_player_stats")
           .select("*")
           .in("ID", ids)
+          .gt("WEEK", 0)
           .order("WEEK", { ascending: true });
 
         if (error) throw error;

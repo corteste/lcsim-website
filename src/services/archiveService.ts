@@ -587,16 +587,17 @@ export async function fetchAllGoalkeepersUnbeatenStreakSummary(
 
   while (true) {
     const { data, error } = await supabase
-      .from("as_player_stat")
+      .from("view_player_stats")
       .select("STAG, WEEK, ID, MINUTI, GSUB")
       .in("ID", porPlayerIds)
+      .gt("WEEK", 0)
       .gt("MINUTI", 0)
       .order("STAG", { ascending: true })
       .order("WEEK", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
-      console.error("Error fetching as_player_stat for GK unbeaten streak:", error);
+      console.error("Error fetching view_player_stats for GK unbeaten streak:", error);
       throw error;
     }
 
@@ -685,13 +686,14 @@ export async function fetchAllPlayersMultiGoalSummary(): Promise<PlayerMultiGoal
 
   while (true) {
     const { data, error } = await supabase
-      .from("as_player_stat")
+      .from("view_player_stats")
       .select("ID, GOL")
+      .gt("WEEK", 0)
       .gte("GOL", 2)
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
-      console.error("Error fetching as_player_stat for multi-goal summary:", error);
+      console.error("Error fetching view_player_stats for multi-goal summary:", error);
       throw error;
     }
 
