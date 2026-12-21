@@ -231,16 +231,17 @@ Questo documento si aggiunge a "LCSIM - Funzioni e correzioni del sito: handoff 
 #### 2.4 Record
 - Record individuali, di squadra, di carriera, di stagione e di partita: già descritti nel primo documento (3.4 e 3.5). Nessuna aggiunta, solo conferma.
 
-### 3. Pagine per i commentatori
+### 3. Pagine per i commentatori (Completato)
 
 Contesto: il "foglio commento" era un Google Sheet, ormai superato, dove i commentatori trovavano formazioni ufficiali, dichiarazioni giornalistiche e statistiche stagionali. I commentatori sono quasi tutti partecipanti al campionato, con il proprio login personale. Le pagine sono visibili a tutti i partecipanti con login.
 
-#### 3.1 Matchday (pagina esistente "Media e News / Probabili Formazioni")
+#### 3.1 Matchday (pagina esistente "Media e News / Probabili Formazioni") (Completato)
 - Resta la pagina del matchday: formazioni, quote delle scommesse, cosa fanno le altre squadre.
 - Lo stile attuale va mantenuto. Contenuti statistici e di commento vanno nella nuova pagina (3.2), per non affollarla.
 - Aggiungere un collegamento alle matchday notes.
+- **Stato:** stile mantenuto intatto in `src/pages/FoglioCommento.tsx` con pulsanti diretti **Matchday Notes** nella barra di stato e nel banner della partita selezionata (nessuna voce aggiuntiva in Navbar).
 
-#### 3.2 Matchday notes (nuova)
+#### 3.2 Matchday notes (nuova) (Completato)
 Una pagina per partita, pensata per il commento.
 
 **Contenuti**
@@ -260,6 +261,7 @@ Una pagina per partita, pensata per il commento.
 
 **Stampa**
 - La pagina è consultabile a schermo. Pulsante "Stampa PDF" con versione per la stampa a basso consumo di inchiostro: sfondo bianco, testo nero, tabelle compatte, niente immagini decorative, una pagina per squadra. È pensata per i commentatori che non hanno due schermi.
+- **Stato:** creata pagina `src/pages/MatchdayNotes.tsx` (`/matchday-notes` e `/matchday-notes/:stag/:week/:home/:away`), riservata agli utenti autenticati, con blocco riservatezza pre-scadenza (`league_deadlines`, anteprima solo Admin). Implementati `src/services/matchdayNotesService.ts` (H2H con continuità franchigie inclusi Playoff, dichiarazioni + repliche, statistiche squadra con embargo `unlock_at` ed esclusione `WEEK = 0`, stats giocatori stagione/carriera/forma recente/ex-squadre/ex-compagni/trofei/premi/HoF, motore Gemini Flash gratuito con fallback procedurale deterministico), cache condivisa su Supabase (`public.matchday_notes_ai`, `rpc_get_matchday_notes_ai`, `rpc_upsert_matchday_notes_ai` in `supabase/migrations/20261221_matchday_notes_ai*.sql`), `src/components/matchday/PlayerStatsHoverCard.tsx` e stampa PDF a basso consumo in 3 pagine (`src/components/matchday/MatchdayNotesPrintSheet.tsx` + `@media print` in `src/index.css`: Pag. 1 Contesto gara, Pag. 2 Casa, Pag. 3 Trasferta).
 
 ### 4. Abbigliamento degli allenatori
 
