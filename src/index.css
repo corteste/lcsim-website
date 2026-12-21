@@ -228,3 +228,33 @@ html .right-scroll-bar-position {
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ==========================================================================
+   Matchday Notes Print Styles (low-ink black & white PDF export)
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding-bottom: 0 !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  .print-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  tr,
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

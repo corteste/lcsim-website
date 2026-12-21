@@ -30,6 +30,7 @@ import UfficialitaScambi from "./pages/UfficialitaScambi";
 import Comunicati from "./pages/Comunicati";
 import OpponentScout from "./pages/OpponentScout";
 import FoglioCommento from "./pages/FoglioCommento";
+import MatchdayNotes from "./pages/MatchdayNotes";
 import AdminAutomazioni from "./pages/admin/AdminAutomazioni";
 import SalaStampa from "./pages/SalaStampa";
 import StatisticheSquadre from "./pages/StatisticheSquadre";
@@ -82,6 +83,8 @@ const App = () => {
                 <Route path="/media/probabili-formazioni" element={<FoglioCommento />} />
                 <Route path="/campionato/foglio-commento" element={<FoglioCommento />} />
                 <Route path="/foglio-commento" element={<FoglioCommento />} />
+                <Route path="/matchday-notes" element={<MatchdayNotes />} />
+                <Route path="/matchday-notes/:stag/:week/:home/:away" element={<MatchdayNotes />} />
                 <Route path="/prossimo-avversario" element={<OpponentScout />} />
                 <Route path="/avversario/:teamId?" element={<OpponentScout />} />
                 <Route path="/draft" element={<Draft />} />

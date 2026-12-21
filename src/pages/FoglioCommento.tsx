@@ -45,6 +45,7 @@ import {
   RefreshCw,
   ArrowDownRight,
   Layers,
+  Mic,
 } from "lucide-react";
 import {
   fetchTeamDisciplinaryStatus,
@@ -453,7 +454,22 @@ export const FoglioCommento: React.FC = () => {
             </div>
           </div>
 
-          <div className="shrink-0 flex items-center gap-2">
+          <div className="shrink-0 flex flex-wrap items-center gap-2">
+            {currentMatch && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  navigate(
+                    `/matchday-notes/${selectedSeason}/${selectedWeek}/${currentMatch.homeTeamId}/${currentMatch.awayTeamId}`
+                  )
+                }
+                className="h-7 px-2.5 text-[11px] font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <Mic className="h-3 w-3" />
+                <span>Matchday Notes</span>
+              </Button>
+            )}
             {deadlineInfo.isLockedForManagers ? (
               isAdmin ? (
                 <Badge className="bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
@@ -615,6 +631,20 @@ export const FoglioCommento: React.FC = () => {
                         {currentMatch.weather}
                       </span>
                     )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        navigate(
+                          `/matchday-notes/${selectedSeason}/${selectedWeek}/${currentMatch.homeTeamId}/${currentMatch.awayTeamId}`
+                        )
+                      }
+                      className="h-7 px-2.5 text-[11px] font-bold gap-1 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+                    >
+                      <Mic className="h-3 w-3" />
+                      <span>Matchday Notes</span>
+                    </Button>
                     {extractYouTubeVideoId(currentMatch.youtubeUrl) && (
                       <div className="flex items-center gap-2">
                         <MatchVideoStatusBadge
