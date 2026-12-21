@@ -248,13 +248,16 @@ export function getEmotionLabel(code: number | null | undefined): string {
 }
 
 export function getGKGlovesLabel(code: number | null | undefined): string {
-  if (!code || Number(code) === 0) return "Nessuno (Giocatore)";
-  const opt = GK_GLOVES_OPTIONS.find((o) => o.code === Number(code));
-  return opt ? opt.label : `Guanti #${code}`;
+  if (!code || Number(code) === 0 || Number.isNaN(Number(code))) {
+    return "Nessuno (Default)";
+  }
+  return `Guanti #${Number(code)}`;
 }
 
 export function getShoeLabel(code: number | null | undefined): string {
-  if (!code || Number(code) === 0) return "Standard EA Sports";
-  const opt = POPULAR_SHOE_OPTIONS.find((o) => o.code === Number(code));
-  return opt ? `${opt.category} - ${opt.label}` : `Modello #${code}`;
+  if (code === null || code === undefined || Number.isNaN(Number(code))) {
+    return "Standard #0";
+  }
+  const num = Number(code);
+  return num === 0 ? "Standard #0" : `Scarpini #${num}`;
 }
