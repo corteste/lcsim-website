@@ -95,8 +95,6 @@ import {
   SOCK_LENGTH_OPTIONS,
   ACCESSORY_OPTIONS,
   ACCESSORY_COLOR_OPTIONS,
-  GK_GLOVES_OPTIONS,
-  POPULAR_SHOE_OPTIONS,
   getJerseyStyleLabel,
   getJerseyFitLabel,
   getSleeveLengthLabel,
@@ -106,6 +104,18 @@ import {
   getGKGlovesLabel,
   getShoeLabel,
 } from "@/constants/accessories";
+import {
+  EquipmentThumb,
+  EquipmentVisualPicker,
+} from "@/components/roster/EquipmentVisualPicker";
+import {
+  fetchEquipmentImageCodes,
+  updatePlayerKit,
+} from "@/services/equipmentService";
+import {
+  GK_GLOVE_CODES_FALLBACK,
+  SHOE_CODES_FALLBACK,
+} from "@/constants/equipmentCatalog";
 import { toast } from "sonner";
 
 const ROLE_PRIORITY: Record<string, number> = {
@@ -253,6 +263,16 @@ const Roster = () => {
     Colour_3: 0,
   });
   const [savingKit, setSavingKit] = useState<boolean>(false);
+
+  // Catalogo codici PNG scarpini e guanti da Supabase Storage (con fallback statico)
+  const { data: equipmentCatalog } = useQuery({
+    queryKey: ["equipmentImageCodes"],
+    queryFn: fetchEquipmentImageCodes,
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const shoeCodes = equipmentCatalog?.shoes ?? [...SHOE_CODES_FALLBACK];
+  const gloveCodes = equipmentCatalog?.gloves ?? [...GK_GLOVE_CODES_FALLBACK];
 
   // Map of kit numbers already assigned in the team (excluding the player being edited)
   const assignedKitNumbers = useMemo(() => {
@@ -585,7 +605,7 @@ const Roster = () => {
       SeasonalJersey: Number(player.SeasonalJersey) || 0,
       SockLength: Number(player.SockLength) || 0,
       Shoe: Number(player.Shoe) || 0,
-      GKGloves: Number(player.GKGloves) || 0,
+      GKGloves: player.Posiz === "POR" ? Number(player.GKGloves) || 0 : 0,
       Accessory1: Number(player.Accessory1) || 0,
       Colour: Number(player.Colour) || 0,
       Accessory2: Number(player.Accessory2) || 0,
@@ -597,9 +617,13 @@ const Roster = () => {
     });
   };
 
-  // Save Kit Customizer Form
+  // Save Kit Customizer Form (via backend RPC con controlli permessi + sync ea_player_db)
   const handleSaveKitCustomizer = async () => {
     if (!editingPlayer || !currentTeam) return;
+    if (!user?.username) {
+      toast.error("Devi effettuare l'accesso per modificare il kit del calciatore.");
+      return;
+    }
 
     if (kitForm.NumeroMaglia) {
       const num = Number(kitForm.NumeroMaglia);
@@ -617,29 +641,31 @@ const Roster = () => {
 
     setSavingKit(true);
     try {
-      const { error } = await supabase
-        .from(PLAYER_TABLE)
-        .update({
-          NumeroMaglia: kitForm.NumeroMaglia,
-          JerseyStyle: kitForm.JerseyStyle,
-          JerseyFit: kitForm.JerseyFit,
-          SleeveLength: kitForm.SleeveLength,
-          SeasonalJersey: kitForm.SeasonalJersey,
-          SockLength: kitForm.SockLength,
-          Shoe: kitForm.Shoe,
-          GKGloves: kitForm.GKGloves,
-          Accessory1: kitForm.Accessory1,
-          Colour: kitForm.Colour,
-          Accessory2: kitForm.Accessory2,
-          Colour_1: kitForm.Colour_1,
-          Accessory3: kitForm.Accessory3,
-          Colour_2: kitForm.Colour_2,
-          Accessory4: kitForm.Accessory4,
-          Colour_3: kitForm.Colour_3,
-        })
-        .eq("ID", editingPlayer.ID);
+      const res = await updatePlayerKit({
+        playerId: editingPlayer.ID,
+        actingUsername: user.username,
+        NumeroMaglia: kitForm.NumeroMaglia,
+        JerseyStyle: kitForm.JerseyStyle,
+        JerseyFit: kitForm.JerseyFit,
+        SleeveLength: kitForm.SleeveLength,
+        SeasonalJersey: kitForm.SeasonalJersey,
+        SockLength: kitForm.SockLength,
+        Shoe: kitForm.Shoe,
+        GKGloves: editingPlayer.Posiz === "POR" ? kitForm.GKGloves : 0,
+        Accessory1: kitForm.Accessory1,
+        Colour: kitForm.Colour,
+        Accessory2: kitForm.Accessory2,
+        Colour_1: kitForm.Colour_1,
+        Accessory3: kitForm.Accessory3,
+        Colour_2: kitForm.Colour_2,
+        Accessory4: kitForm.Accessory4,
+        Colour_3: kitForm.Colour_3,
+      });
 
-      if (error) throw error;
+      if (!res.success) {
+        toast.error(res.error || "Errore durante il salvataggio");
+        return;
+      }
 
       toast.success(
         `Kit & Accessori di ${editingPlayer.Nome} ${editingPlayer.Cognome} salvati con successo!`
@@ -1736,15 +1762,29 @@ const Roster = () => {
                         Calzettoni: {getSockLengthLabel(player.SockLength).split("(")[0]?.trim()}
                       </Badge>
                       {isGK && player.GKGloves && Number(player.GKGloves) > 0 && (
-                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/30">
-                          Guanti: {getGKGlovesLabel(player.GKGloves)}
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 pl-1 pr-2 py-0.5 gap-1.5"
+                        >
+                          <EquipmentThumb
+                            kind="gloves"
+                            code={player.GKGloves}
+                            className="h-5 w-5 rounded border-amber-500/20 p-0.5"
+                          />
+                          <span>{getGKGlovesLabel(player.GKGloves)}</span>
                         </Badge>
                       )}
-                      {player.Shoe && Number(player.Shoe) > 0 && (
-                        <Badge variant="outline" className="text-[10px]">
-                          Scarpini: {getShoeLabel(player.Shoe)}
-                        </Badge>
-                      )}
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-mono pl-1 pr-2 py-0.5 gap-1.5"
+                      >
+                        <EquipmentThumb
+                          kind="shoes"
+                          code={Number(player.Shoe) || 0}
+                          className="h-5 w-5 rounded p-0.5"
+                        />
+                        <span>{getShoeLabel(player.Shoe)}</span>
+                      </Badge>
                       {hasAcc1 && (
                         <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 border-sky-500/30">
                           {getAccessoryLabel(player.Accessory1)} ({getAccessoryColorLabel(player.Colour).label})
@@ -1972,8 +2012,8 @@ const Roster = () => {
                 </div>
 
                 {/* 3. CALZETTONI, SCARPINI & GUANTI PORTIERE */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="space-y-1.5">
+                <div className="space-y-3.5">
+                  <div className="space-y-1.5 max-w-sm">
                     <label className="text-xs font-bold text-foreground">
                       Altezza Calzettoni
                     </label>
@@ -1996,62 +2036,29 @@ const Roster = () => {
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-foreground">
-                      Modello Scarpini
-                    </label>
-                    <Select
-                      value={String(kitForm.Shoe)}
-                      onValueChange={(val) =>
-                        setKitForm((prev) => ({ ...prev, Shoe: Number(val) }))
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <EquipmentVisualPicker
+                      kind="shoes"
+                      label="Modello Scarpini"
+                      value={kitForm.Shoe}
+                      codes={shoeCodes}
+                      onChange={(code) =>
+                        setKitForm((prev) => ({ ...prev, Shoe: code }))
                       }
-                    >
-                      <SelectTrigger className="text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {POPULAR_SHOE_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.code} value={String(opt.code)}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                    />
 
-                  {editingPlayer.Posiz === "POR" ? (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-foreground">
-                        Guanti Portiere
-                      </label>
-                      <Select
-                        value={String(kitForm.GKGloves)}
-                        onValueChange={(val) =>
-                          setKitForm((prev) => ({ ...prev, GKGloves: Number(val) }))
-                        }
-                      >
-                        <SelectTrigger className="text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {GK_GLOVES_OPTIONS.map((opt) => (
-                            <SelectItem key={opt.code} value={String(opt.code)}>
-                              {opt.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5 opacity-60">
-                      <label className="text-xs font-bold text-muted-foreground">
-                        Guanti Portiere
-                      </label>
-                      <div className="h-9 px-3 rounded-md border border-border bg-muted/30 flex items-center text-xs text-muted-foreground">
-                        Solo per Portieri (POR)
-                      </div>
-                    </div>
-                  )}
+                    <EquipmentVisualPicker
+                      kind="gloves"
+                      label="Guanti Portiere"
+                      value={editingPlayer.Posiz === "POR" ? kitForm.GKGloves : 0}
+                      codes={gloveCodes}
+                      onChange={(code) =>
+                        setKitForm((prev) => ({ ...prev, GKGloves: code }))
+                      }
+                      disabled={editingPlayer.Posiz !== "POR"}
+                      disabledLabel="Solo per Portieri (POR)"
+                    />
+                  </div>
                 </div>
 
                 {/* 4. ACCESSORI & COLORI (SLOT 1, 2, 3, 4) */}

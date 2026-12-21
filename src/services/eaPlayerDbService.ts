@@ -39,17 +39,30 @@ export type EADbColumn = (typeof EA_DB_COLUMNS)[number];
 export type EAPlayerDBRow = Record<EADbColumn, number>;
 
 export async function fetchEAPlayerDB(): Promise<EAPlayerDBRow[]> {
-  const { data, error } = await supabase
-    .from(EA_PLAYER_DB_TABLE)
-    .select('*')
-    .order('playerid', { ascending: true });
+  const pageSize = 1000;
+  const allRows: EAPlayerDBRow[] = [];
+  let from = 0;
 
-  if (error) {
-    console.error('Error fetching ea_player_db:', error);
-    throw new Error(error.message || 'Failed to fetch EA player database');
+  while (true) {
+    const { data, error } = await supabase
+      .from(EA_PLAYER_DB_TABLE)
+      .select('*')
+      .order('playerid', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      console.error('Error fetching ea_player_db:', error);
+      throw new Error(error.message || 'Failed to fetch EA player database');
+    }
+
+    const batch = (data as EAPlayerDBRow[]) ?? [];
+    if (batch.length === 0) break;
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
   }
 
-  return (data as EAPlayerDBRow[]) ?? [];
+  return allRows;
 }
 
 export async function fetchEAPlayerById(playerId: number): Promise<EAPlayerDBRow | null> {

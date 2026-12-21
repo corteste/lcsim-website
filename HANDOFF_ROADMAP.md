@@ -7,6 +7,7 @@ Versione del 14 dicembre 2026, riordinata per fasi di sviluppo.
 - Sviluppare le fasi 1-7 nell'ordine indicato, verificando ogni fase prima di passare alla successiva.
 - Le voci in fondo ("Da non sviluppare per ora") non fanno parte delle fasi. Predisporre il codice solo dove indicato.
 - In caso di dubbi, chiedere prima di decidere.
+- **Aggiornamento del 19 dicembre 2026:** in fondo al documento è presente la sezione [Addendum (19 dicembre 2026)](#addendum-19-dicembre-2026) con le priorità immediate (1. Scarpe e guanti entro il 24 dicembre 2026; 2. Matchday notes entro la prima giornata; 3. Quote e scommesse con schedina e board commentatori entro la prima giornata; 4. Correzioni; 5. Visualizzazione di dati già presenti; 6. Abbigliamento degli allenatori).
 
 ## Regole generali
 
@@ -114,6 +115,7 @@ Tutto quello che riguarda l'assistente si sviluppa insieme. La specifica complet
 - 1000 crediti iniziali e una ricarica di 500 a metà stagione.
 - Si può scommettere sulle partite della propria squadra, ma **mai contro**: ammessi solo esiti che escludono la sua sconfitta.
 - In seguito: doppia chance (1X, X2, 12) e over/under; l'over/under richiede un modello sui gol.
+- **Nota (Addendum 19 dicembre 2026):** dove in conflitto, prevalgono le modifiche indicate nell'[Addendum](#6-scommesse-modifiche-al-primo-handoff) (sezioni 6 e 7: chiusura puntate ogni lunedì alle 21:15, divieto di scommessa per l'amministratore, schedina multipla e blocco per i commentatori assegnati alla partita).
 
 ### 5.3 Wiki autoscrivente
 - Pagine per stagione (partendo dalle S1-S10 già scritte), per squadra e una pagina generale sui rookie.
@@ -170,3 +172,139 @@ Da verificare quando si riprende la voce "Giocatori non presenti nel gioco": se 
 - Tabella allenatori
 - Elenco delle opzioni meteo di EAFC e città di ogni stadio *(già ricevuto e configurato nel punto 2.2)*
 - Pagine wiki S1-S10
+
+---
+
+## Addendum (19 dicembre 2026)
+
+Questo documento si aggiunge a "LCSIM - Funzioni e correzioni del sito: handoff per Antigravity" e non lo sostituisce. Valgono le stesse regole generali: costo zero, permessi applicati dal database e dal backend, nessuna informazione privata esposta.
+
+### Priorità e ordine di sviluppo
+
+1. **Scarpe e guanti** (sezione 5): scadenza 24 dicembre 2026.
+2. **Matchday notes** (sezione 3): entro la prima giornata.
+3. **Quote e scommesse**, con la schedina (sezione 6) e la board dei commentatori (sezione 7): entro la prima giornata. Il sistema di quote è descritto nel primo handoff, 5.1 e 5.2.
+4. **Correzioni** (sezione 1), verificandole una per una.
+5. **Visualizzazione di dati già presenti** (sezione 2).
+6. **Abbigliamento degli allenatori** (sezione 4).
+
+### 1. Correzioni
+
+#### 1.1 Conto alla rovescia: font di "CHIUSE"
+- Sotto il logo LCSIM, in ogni pagina, c'è il conto alla rovescia per la consegna delle formazioni.
+- Alla scadenza compare la parola "CHIUSE", che ha un font diverso da quello dell'etichetta della giornata in corso (per esempio "Supercoppa" o "G1").
+- Uniformare i due font.
+
+#### 1.2 Colore di "elemento fisso"
+- Cambia colore tra scheda giocatore e scheda roster. Il colore giusto è quello della scheda roster.
+- Applicarlo ovunque e definirlo in un solo punto del codice (variabile o token di stile), perché in futuro potrebbe essere modificato.
+- Stessa regola per i font: stili definiti una volta sola e riusati, per evitare altre incoerenze come quella del punto 1.1.
+
+#### 1.3 Partite di playoff vecchie non visibili
+- Dove: Archivio / Archivio Stagioni, tab "Calendario & Risultati".
+- Verificare se le partite mancano nei dati o solo nella visualizzazione, e correggere.
+
+#### 1.4 Mister "n/D" nelle statistiche di squadra
+- Dove: Squadre / Statistiche Squadre, sotto il nome di ogni squadra.
+- Da tenere a mente durante l'overhaul dell'organigramma societario, che dovrebbe risolverlo. Verificare a fine overhaul.
+
+### 2. Visualizzazione di dati già presenti nel sistema
+
+#### 2.1 Data e ora dei movimenti dei giocatori
+- La tabella del database contiene già data e ora di tutti i movimenti passati (draft e gli altri tipi di movimento presenti).
+- Mostrarle nella cronologia della scheda giocatore, accanto a ogni movimento.
+
+#### 2.2 Numeri di maglia: pagina di squadra
+- La cronologia dei numeri nella scheda giocatore esiste già. Manca la pagina di squadra.
+- Un'unica pagina scorrevole, eventualmente filtrabile.
+- Compaiono solo i numeri mai indossati nella squadra, in ordine crescente (non la griglia da 1 a 99).
+- Un blocco per ogni numero. Righe: i giocatori che l'hanno indossato, con miniface e nome. Colonne: le stagioni. Le celle delle stagioni in cui il giocatore lo ha portato sono evidenziate.
+- Il clic sul giocatore apre la sua scheda.
+- Dove manca la miniface (per esempio i ritirati non presenti nel gioco), mostrare un segnaposto neutro.
+
+#### 2.3 Premi individuali stagionali consultabili
+- Una pagina per stagione con il solo vincitore di ogni premio, senza gli altri candidati.
+- Premi: MVP della stagione, miglior portiere, difensore, centrocampista, attaccante, Rookie of the Year, Most Improved Player, MVP della finale, capocannoniere, miglior assistman. Proposta: mostrare anche le induzioni nella Hall of Fame.
+- Dati: storico già presente e form di fine stagione, così la pagina si aggiorna ogni anno da sola.
+- Non è la pagina delle "gare" tra candidati, che resta sospesa nel primo documento.
+
+#### 2.4 Record
+- Record individuali, di squadra, di carriera, di stagione e di partita: già descritti nel primo documento (3.4 e 3.5). Nessuna aggiunta, solo conferma.
+
+### 3. Pagine per i commentatori
+
+Contesto: il "foglio commento" era un Google Sheet, ormai superato, dove i commentatori trovavano formazioni ufficiali, dichiarazioni giornalistiche e statistiche stagionali. I commentatori sono quasi tutti partecipanti al campionato, con il proprio login personale. Le pagine sono visibili a tutti i partecipanti con login.
+
+#### 3.1 Matchday (pagina esistente "Media e News / Probabili Formazioni")
+- Resta la pagina del matchday: formazioni, quote delle scommesse, cosa fanno le altre squadre.
+- Lo stile attuale va mantenuto. Contenuti statistici e di commento vanno nella nuova pagina (3.2), per non affollarla.
+- Aggiungere un collegamento alle matchday notes.
+
+#### 3.2 Matchday notes (nuova)
+Una pagina per partita, pensata per il commento.
+
+**Contenuti**
+- Dichiarazioni giornalistiche delle due squadre.
+- Statistiche stagionali di squadra (con il mister) e di giocatore.
+- Precedenti tra le due squadre, compresi i playoff.
+- Scheda statistica individuale al passaggio del mouse su ogni giocatore.
+- Appunti per ogni giocatore in campo:
+  - **riga fissa dai dati:** numero, nome, ruolo, età, presenze, gol e assist, voto medio;
+  - **2-3 appunti brevi scritti dall'AI:** forma recente, curiosità storiche, ex squadre, trofei, record;
+  - **spunti per il commento**, per esempio un ex compagno nella squadra avversaria.
+
+**Regole**
+- Solo dati pubblici o storici: niente attributi nascosti, scouting o tattiche private. Le formazioni diventano pubbliche solo dopo la scadenza del mercoledì alle 23:59, già gestito dal sito.
+- Gli appunti AI si generano dopo quella scadenza, restano aggiornati e usano solo fatti presenti nei dati, senza invenzioni.
+- Costo zero.
+
+**Stampa**
+- La pagina è consultabile a schermo. Pulsante "Stampa PDF" con versione per la stampa a basso consumo di inchiostro: sfondo bianco, testo nero, tabelle compatte, niente immagini decorative, una pagina per squadra. È pensata per i commentatori che non hanno due schermi.
+
+### 4. Abbigliamento degli allenatori
+
+- Nel gioco l'allenatore ha un aspetto fisso, ma l'abbigliamento è modificabile, con versione estiva e invernale. Ci sono circa 50 opzioni (tute, giacca e cravatta, t-shirt, calzini e altro).
+- **Catalogo:** ogni outfit ha il suo codice e uno screenshot, forniti da Alessandro anche in più riprese. Gli utenti vedono direttamente le immagini, senza descrizioni.
+- **Scelta:** ogni manager sceglie dal catalogo, durante l'offseason, un capo estivo e uno invernale per il proprio allenatore. Dopo la scelta resta bloccata per tutta la stagione, fino all'offseason successiva.
+- **Visualizzazione:** l'outfit scelto compare nella scheda dell'allenatore (sezione allenatori del primo documento, 3.3).
+- **Elenco per l'amministratore:** tutte le scelte, con codice e immagine, per inserirle a mano nel gioco.
+
+### 5. Scarpe dei giocatori e guanti dei portieri (Completato)
+
+- I manager scelgono già scarpe e guanti, ma non possono vederli.
+- Le immagini (png) di tutti i modelli sono disponibili in una cartella, catalogate per codice.
+- Sostituire il sistema di scelta attuale: nelle rispettive caselle il manager vede l'elenco dei png delle scarpe (per i giocatori) e dei guanti (per i portieri) e sceglie guardando le immagini.
+- Il nuovo sistema deve riscrivere anche la sovrascrittura nelle tabelle del database da scaricare, con la stessa logica di oggi. Il formato delle tabelle scaricabili resta quello attuale, perché vengono usate per aggiornare il gioco.
+- Il codice di ogni png nella cartella coincide con il codice numerico già inserito nel database: il selettore salva quel numero e non servono conversioni.
+- Scarpe e guanti usano lo stesso sistema di selezione visuale. I guanti sono disponibili solo per i giocatori con il ruolo Portiere.
+- Il selettore per gli allenatori (sezione 4) resta separato.
+- **Stato:** caricati su Supabase Storage tutti i **333 PNG scarpini** (`game-templates/images/shoes/{code}.png`) e **99 PNG guanti** (`game-templates/images/gloves/{code}.png`). Aggiunta migrazione e rollback (`supabase/migrations/20261221_player_equipment_picker_rpc*.sql`) con `rpc_get_equipment_image_codes()` e `rpc_update_player_kit(...)` (controllo permessi `app_user`, univocità numero di maglia 1–99, blocco guanti per non-`POR` e sync garantito su `ea_player_db`). Creati `src/constants/equipmentCatalog.ts`, `src/services/equipmentService.ts` e il componente condiviso `src/components/roster/EquipmentVisualPicker.tsx`, integrati in `src/pages/Roster.tsx` (anteprima cliccabile + modale griglia con ricerca per codice + miniature nel tab *"Numeri & Kit"*). Aggiornati `src/constants/accessories.ts` (etichette coerenti `#code`) e paginato `fetchEAPlayerDB()` in `src/services/eaPlayerDbService.ts` mantenendo intatto il formato TSV/TXT a 137 colonne.
+
+### 6. Scommesse: modifiche al primo handoff
+
+Queste regole integrano le sezioni 5.1 e 5.2 del primo handoff. Dove sono in conflitto, valgono queste.
+
+- **Chiusura delle puntate:** ogni lunedì alle 21:15, 15 minuti prima della prima partita della giornata. Sostituisce la scadenza del mercoledì alle 23:59 indicata nel primo handoff.
+- **Amministratore:** non può scommettere. Possono scommettere tutti gli altri partecipanti.
+- **Schedina:** opzione a scelta dello scommettitore, accanto alle puntate singole.
+  - Il manager sceglie un esito per ciascuna partita; la quota totale è il prodotto delle quote singole.
+  - La schedina vince solo se tutti gli esiti sono corretti.
+  - Combina solo partite della stessa giornata e chiude alle 21:15 del lunedì, come le puntate singole.
+  - Il divieto di puntare contro la propria squadra vale per ogni singolo esito della schedina.
+- **Commentatori:** non possono scommettere sulle partite che commentano (sezione 7).
+
+### 7. Board dei commentatori
+
+I commentatori vedono la partita registrata prima di tutti gli altri, quindi conoscono il risultato in anticipo. La board serve a impedire che scommettano su quella partita.
+
+- **Organizzatore:** un manager organizza i commenti della settimana. Proposta: un permesso dedicato, assegnato dall'amministratore e controllato dal database. Solo l'organizzatore modifica la board.
+- **Board:** per ogni partita della giornata ci sono due posti, play by play e color. L'organizzatore assegna i commentatori ai posti.
+- **Blocco delle scommesse:** chi è assegnato a una partita non può scommettere su quella partita, né con una puntata singola né con una schedina che la include. Sulle altre partite della giornata scommette normalmente.
+- **Puntata già fatta:** se un manager viene assegnato dopo aver puntato su quella partita, la puntata viene annullata e il credito restituito. Proposta: avviso all'organizzatore, così può scegliere un altro commentatore.
+- **Scadenza:** dopo che i commentatori ricevono le partite registrate, le assegnazioni non si modificano più.
+
+### 8. Materiali da allegare
+
+- Cartella dei png di scarpe e guanti, catalogati per codice.
+- Codici e screenshot degli outfit (da preparare).
+- Il documento di handoff originale, a cui questo si aggiunge.
