@@ -286,6 +286,8 @@ export async function fetchInboxFeed(params: {
         .select("week, stag, is_active")
         .eq("stag", season)
         .eq("is_active", true)
+        .order("week", { ascending: false })
+        .limit(1)
         .maybeSingle(),
       supabase
         .from("an_schedule")

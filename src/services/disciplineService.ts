@@ -23,6 +23,8 @@ export async function getNextMatchWeek(teamId: string, season: number): Promise<
       .select("week")
       .eq("stag", season)
       .eq("is_active", true)
+      .order("week", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (deadline?.week) return deadline.week;

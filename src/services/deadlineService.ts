@@ -12,18 +12,26 @@ const SNAPSHOTS_TABLE = "team_lineup_snapshots";
 let memoryActiveDeadline: LeagueDeadline | null = null;
 let memoryFetchedAt = 0;
 let inFlightActiveDeadline: Promise<LeagueDeadline | null> | null = null;
+let lastSyncCheckAt = 0;
 const ACTIVE_DEADLINE_TTL_MS = 5000;
+const SYNC_CHECK_COOLDOWN_MS = 30_000;
 
 export function getCachedActiveDeadline(): LeagueDeadline | null {
   return memoryActiveDeadline;
 }
 
+export function invalidateActiveDeadlineCache(): void {
+  memoryActiveDeadline = null;
+  memoryFetchedAt = 0;
+}
+
 /**
  * Recupera la scadenza della giornata attualmente attiva.
- * Se nessuna è marcata come is_active, tenta di recuperare la prima scadenza futura o la più recente.
+ * Se la scadenza attiva è già passata, interroga sync_active_deadline per verificare
+ * se la giornata è terminata (standings_processed = true) e avanzare automaticamente.
  */
 export async function fetchActiveDeadline(forceRefresh = false): Promise<LeagueDeadline | null> {
-  if (!forceRefresh && memoryActiveDeadline && Date.now() - memoryFetchedAt < ACTIVE_DEADLINE_TTL_MS) {
+  if (!forceRefresh && memoryFetchedAt > 0 && Date.now() - memoryFetchedAt < ACTIVE_DEADLINE_TTL_MS) {
     return memoryActiveDeadline;
   }
 
@@ -33,37 +41,60 @@ export async function fetchActiveDeadline(forceRefresh = false): Promise<LeagueD
 
   inFlightActiveDeadline = (async () => {
     try {
-      // 1. Cerca quella con is_active = true
-      const { data: activeData, error: activeErr } = await supabase
-        .from(DEADLINES_TABLE)
-        .select("*")
-        .eq("is_active", true)
-        .order("week", { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      const queryActive = async () =>
+        supabase
+          .from(DEADLINES_TABLE)
+          .select("*")
+          .eq("is_active", true)
+          .order("stag", { ascending: false })
+          .order("week", { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
-      if (!activeErr && activeData) {
+      // 1. Cerca la scadenza con is_active = true
+      const { data: activeData, error: activeErr } = await queryActive();
+
+      if (activeErr) {
+        console.error("fetchActiveDeadline error:", activeErr);
+        return memoryActiveDeadline;
+      }
+
+      if (activeData) {
+        const deadlineMs = new Date(activeData.deadline).getTime();
+        const shouldSync =
+          !Number.isNaN(deadlineMs) &&
+          deadlineMs <= Date.now() &&
+          (forceRefresh || Date.now() - lastSyncCheckAt > SYNC_CHECK_COOLDOWN_MS);
+
+        if (shouldSync) {
+          lastSyncCheckAt = Date.now();
+          try {
+            const syncRes = await supabase.rpc("sync_active_deadline", {
+              p_stag: activeData.stag,
+              p_sync_standings: true,
+            });
+            if ((syncRes?.data as any)?.advanced === true) {
+              const { data: freshActiveData, error: freshErr } = await queryActive();
+              if (!freshErr) {
+                memoryActiveDeadline = (freshActiveData as LeagueDeadline | null) ?? null;
+                memoryFetchedAt = Date.now();
+                return memoryActiveDeadline;
+              }
+            }
+          } catch (syncErr) {
+            console.warn("sync_active_deadline warning:", syncErr);
+          }
+        }
+
         memoryActiveDeadline = activeData as LeagueDeadline;
         memoryFetchedAt = Date.now();
         return memoryActiveDeadline;
       }
 
-      // 2. Fallback: la prima scadenza disponibile
-      const { data: fallbackData } = await supabase
-        .from(DEADLINES_TABLE)
-        .select("*")
-        .order("stag", { ascending: false })
-        .order("week", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (fallbackData) {
-        memoryActiveDeadline = fallbackData as LeagueDeadline;
-        memoryFetchedAt = Date.now();
-        return memoryActiveDeadline;
-      }
-
-      return memoryActiveDeadline;
+      // Nessuna giornata attiva: non ripiegare su scadenze vecchie/chiuse (es. week = 0)
+      memoryActiveDeadline = null;
+      memoryFetchedAt = Date.now();
+      return null;
     } catch (err) {
       console.error("fetchActiveDeadline error:", err);
       return null;
@@ -117,6 +148,7 @@ export async function updateDeadline(
       .eq("id", id);
 
     if (error) return { success: false, error: error.message };
+    invalidateActiveDeadlineCache();
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || "Errore aggiornamento scadenza" };
@@ -145,6 +177,7 @@ export async function setActiveMatchday(
       .eq("week", week);
 
     if (error) return { success: false, error: error.message };
+    invalidateActiveDeadlineCache();
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || "Errore impostazione giornata attiva" };
@@ -158,6 +191,13 @@ export async function upsertDeadline(
   payload: CreateDeadlinePayload
 ): Promise<{ success: boolean; data?: LeagueDeadline; error?: string }> {
   try {
+    if (payload.is_active) {
+      await supabase
+        .from(DEADLINES_TABLE)
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq("is_active", true);
+    }
+
     const { data, error } = await supabase
       .from(DEADLINES_TABLE)
       .upsert(
@@ -176,6 +216,7 @@ export async function upsertDeadline(
       .single();
 
     if (error) return { success: false, error: error.message };
+    invalidateActiveDeadlineCache();
     return { success: true, data: data as LeagueDeadline };
   } catch (err: any) {
     return { success: false, error: err?.message || "Errore salvataggio scadenza" };

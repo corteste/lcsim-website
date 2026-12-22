@@ -138,6 +138,7 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
 
   // Gestione apertura modale Admin
   const handleOpenAdminModal = () => {
+    const pad = (n: number) => String(n).padStart(2, "0");
     if (activeDeadline) {
       setEditWeek(activeDeadline.week);
       setEditStag(activeDeadline.stag);
@@ -146,10 +147,21 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
 
       // Converte data in formato YYYY-MM-DDTHH:mm per input datetime-local
       const d = new Date(activeDeadline.deadline);
-      const pad = (n: number) => String(n).padStart(2, "0");
       const localIso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
         d.getHours()
       )}:${pad(d.getMinutes())}`;
+      setEditDateStr(localIso);
+    } else {
+      setEditStag(11);
+      setEditWeek(1);
+      setEditForceClosed(false);
+      setEditDescription("Giornata 1");
+
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const localIso = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(
+        tomorrow.getDate()
+      )}T23:59`;
       setEditDateStr(localIso);
     }
     setIsAdminModalOpen(true);
@@ -184,7 +196,7 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
 
       toast.success("Scadenza formazioni aggiornata con successo per tutta la Lega!");
       setIsAdminModalOpen(false);
-      await loadDeadline();
+      await loadDeadline(true);
     } catch (err: any) {
       console.error("Errore salvataggio scadenza:", err);
       toast.error(err?.message || "Errore durante il salvataggio.");
@@ -206,13 +218,146 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
           ? "Formazioni chiuse forzatamente dall'Admin!"
           : "Consegna formazioni riaperta con successo!"
       );
-      await loadDeadline();
+      await loadDeadline(true);
     } catch (err: any) {
       toast.error("Errore modifica stato chiusura: " + err.message);
     }
   };
 
-  if (!activeDeadline) return null;
+  const adminDialog = isAdmin ? (
+    <Dialog open={isAdminModalOpen} onOpenChange={setIsAdminModalOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg">
+            <Settings2 className="h-5 w-5 text-primary" />
+            <span>Gestione Scadenza Formazioni (Admin)</span>
+          </DialogTitle>
+          <DialogDescription>
+            Configura la scadenza di consegna formazioni per tutta la Lega LCSIM.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="week-input" className="text-xs font-bold">
+                Giornata (Week)
+              </Label>
+              <Input
+                id="week-input"
+                type="number"
+                min={0}
+                max={38}
+                value={editWeek}
+                onChange={(e) => setEditWeek(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="stag-input" className="text-xs font-bold">
+                Stagione
+              </Label>
+              <Input
+                id="stag-input"
+                type="number"
+                min={1}
+                value={editStag}
+                onChange={(e) => setEditStag(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="desc-input" className="text-xs font-bold">
+              Descrizione / Titolo
+            </Label>
+            <Input
+              id="desc-input"
+              placeholder="es. Giornata 1 - Andata"
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="deadline-input" className="text-xs font-bold">
+              Data & Ora Limite Consegna
+            </Label>
+            <Input
+              id="deadline-input"
+              type="datetime-local"
+              value={editDateStr}
+              onChange={(e) => setEditDateStr(e.target.value)}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              I manager non potranno più modificare la formazione per questa giornata dopo questo
+              istante.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
+            <div className="space-y-0.5">
+              <Label htmlFor="force-close-switch" className="text-xs font-bold cursor-pointer">
+                Chiusura Forzata Anticipata
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Blocca immediatamente le formazioni anche se il timer non è ancora scaduto.
+              </p>
+            </div>
+            <Switch
+              id="force-close-switch"
+              checked={editForceClosed}
+              onCheckedChange={setEditForceClosed}
+            />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => setIsAdminModalOpen(false)}
+            disabled={isSavingAdmin}
+          >
+            Annulla
+          </Button>
+          <Button onClick={handleSaveAdminModal} disabled={isSavingAdmin}>
+            {isSavingAdmin ? "Salvataggio..." : "Salva e Applica"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ) : null;
+
+  if (!activeDeadline) {
+    if (compact || !isAdmin) return null;
+    return (
+      <>
+        <div
+          className={`rounded-2xl border border-border/60 bg-muted/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${className}`}
+        >
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+              <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span>Nessuna scadenza attiva</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Al momento non c'è alcuna giornata attiva in attesa di consegna formazioni.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleOpenAdminModal}
+            className="h-9 text-xs font-bold border-primary/40 hover:bg-primary/10 shrink-0"
+          >
+            <Settings2 className="h-3.5 w-3.5 mr-1" />
+            Imposta Scadenza
+          </Button>
+        </div>
+        {adminDialog}
+      </>
+    );
+  }
 
   const isClosed = countdown.isExpired || activeDeadline.is_force_closed;
   const isUrgent = !isClosed && countdown.isUrgent;
@@ -408,28 +553,30 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
             {/* Pulsanti Riservati all'Admin */}
             {isAdmin && (
               <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleQuickToggleClosed}
-                  className={`h-9 text-xs font-bold ${
-                    isClosed
-                      ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
-                      : "border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
-                  }`}
-                >
-                  {isClosed ? (
-                    <>
-                      <Unlock className="h-3.5 w-3.5 mr-1" />
-                      Riapri
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5 mr-1" />
-                      Chiudi Ora
-                    </>
-                  )}
-                </Button>
+                {(activeDeadline.is_force_closed || !countdown.isExpired) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleQuickToggleClosed}
+                    className={`h-9 text-xs font-bold ${
+                      activeDeadline.is_force_closed
+                        ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                        : "border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                    }`}
+                  >
+                    {activeDeadline.is_force_closed ? (
+                      <>
+                        <Unlock className="h-3.5 w-3.5 mr-1" />
+                        Riapri
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5 mr-1" />
+                        Chiudi Ora
+                      </>
+                    )}
+                  </Button>
+                )}
 
                 <Button
                   variant="outline"
@@ -449,107 +596,7 @@ export const FormationCountdown: React.FC<FormationCountdownProps> = ({
       {/* =========================================================================
           DIALOG ADMIN: GESTIONE SCADENZA FORMAZIONI
          ========================================================================= */}
-      <Dialog open={isAdminModalOpen} onOpenChange={setIsAdminModalOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <Settings2 className="h-5 w-5 text-primary" />
-              <span>Gestione Scadenza Formazioni (Admin)</span>
-            </DialogTitle>
-            <DialogDescription>
-              Configura la scadenza di consegna formazioni per tutta la Lega LCSIM.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="week-input" className="text-xs font-bold">
-                  Giornata (Week)
-                </Label>
-                <Input
-                  id="week-input"
-                  type="number"
-                  min={0}
-                  max={38}
-                  value={editWeek}
-                  onChange={(e) => setEditWeek(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="stag-input" className="text-xs font-bold">
-                  Stagione
-                </Label>
-                <Input
-                  id="stag-input"
-                  type="number"
-                  min={1}
-                  value={editStag}
-                  onChange={(e) => setEditStag(Number(e.target.value))}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="desc-input" className="text-xs font-bold">
-                Descrizione / Titolo
-              </Label>
-              <Input
-                id="desc-input"
-                placeholder="es. Giornata 1 - Andata"
-                value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="deadline-input" className="text-xs font-bold">
-                Data & Ora Limite Consegna
-              </Label>
-              <Input
-                id="deadline-input"
-                type="datetime-local"
-                value={editDateStr}
-                onChange={(e) => setEditDateStr(e.target.value)}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                I manager non potranno più modificare la formazione per questa giornata dopo questo
-                istante.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
-              <div className="space-y-0.5">
-                <Label htmlFor="force-close-switch" className="text-xs font-bold cursor-pointer">
-                  Chiusura Forzata Anticipata
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Blocca immediatamente le formazioni anche se il timer non è ancora scaduto.
-                </p>
-              </div>
-              <Switch
-                id="force-close-switch"
-                checked={editForceClosed}
-                onCheckedChange={setEditForceClosed}
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              onClick={() => setIsAdminModalOpen(false)}
-              disabled={isSavingAdmin}
-            >
-              Annulla
-            </Button>
-            <Button onClick={handleSaveAdminModal} disabled={isSavingAdmin}>
-              {isSavingAdmin ? "Salvataggio..." : "Salva e Applica"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {adminDialog}
     </>
   );
 };
