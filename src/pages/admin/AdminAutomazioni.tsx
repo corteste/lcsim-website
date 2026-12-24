@@ -33,7 +33,8 @@ import {
   RotateCcw,
   ExternalLink,
   RefreshCw,
-  MessageSquare
+  MessageSquare,
+  GitCompareArrows
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/supabaseClient";
@@ -43,6 +44,7 @@ import { AgingModal } from "@/components/admin/AgingModal";
 import { MatchResultsManagerModal } from "@/components/admin/MatchResultsManagerModal";
 import { PerformanceDecayModal } from "@/components/admin/PerformanceDecayModal";
 import { ScheduleGeneratorModal } from "@/components/admin/ScheduleGeneratorModal";
+import { AdminLineupDiffModal } from "@/components/admin/AdminLineupDiffModal";
 import { MatchYoutubeManagerCard } from "@/components/admin/MatchYoutubeManagerCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCutsComplianceReport, executeOfficialCutsRpc } from "@/services/cutsService";
@@ -103,6 +105,7 @@ export default function AdminAutomazioni() {
   const [matchResultsModalOpen, setMatchResultsModalOpen] = useState(false);
   const [decayModalOpen, setDecayModalOpen] = useState(false);
   const [scheduleGeneratorModalOpen, setScheduleGeneratorModalOpen] = useState(false);
+  const [lineupDiffModalOpen, setLineupDiffModalOpen] = useState(false);
 
   // Official cuts state & query
   const queryClient = useQueryClient();
@@ -887,6 +890,60 @@ export default function AdminAutomazioni() {
               </span>
               <span className="font-semibold text-foreground truncate max-w-[240px]">
                 {formatLastRun(stateMap["aging_players"]?.last_run_at, stateMap["aging_players"]?.last_run_by)}
+              </span>
+            </div>
+          </Card>
+
+          {/* DIFFERENZE FORMAZIONI & TATTICHE (SOLO ADMIN) */}
+          <Card className="border-violet-500/30 bg-gradient-to-br from-card via-card/95 to-violet-500/5 shadow-md relative overflow-hidden flex flex-col justify-between">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-violet-500/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
+            <div>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between mb-1">
+                  <Badge variant="outline" className="bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/30 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <GitCompareArrows className="h-3 w-3" />
+                    Solo Admin • Pre-Partita
+                  </Badge>
+                  <GitCompareArrows className="h-6 w-6 text-violet-500" />
+                </div>
+                <CardTitle className="text-xl font-black">Differenze Formazioni &amp; Tattiche</CardTitle>
+                <CardDescription className="text-xs">
+                  Confronto di tutte le 12 squadre rispetto allo snapshot della giornata precedente. Evidenzia solo le modifiche e riporta il timestamp dell&apos;ultima modifica effettuata.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-muted/40 border border-border/70 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Confronto completo:</span>
+                    <span className="text-foreground">Modulo, XI, Panchina, Tattiche</span>
+                  </div>
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Dettaglio ruoli:</span>
+                    <span className="text-foreground">Istruzioni &amp; Calci Piazzati</span>
+                  </div>
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Visualizzazione:</span>
+                    <span className="text-violet-600 dark:text-violet-400">Solo differenze rilevate</span>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={() => setLineupDiffModalOpen(true)}
+                  className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold gap-2 text-xs py-2.5 shadow-sm shadow-violet-600/20"
+                >
+                  <GitCompareArrows className="h-4 w-4" />
+                  Apri Confronto Formazioni
+                </Button>
+              </CardContent>
+            </div>
+
+            <div className="px-6 py-2.5 bg-muted/30 border-t border-border/60 text-[11px] flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-violet-500" />
+                Fonte dati:
+              </span>
+              <span className="font-mono font-semibold text-foreground">
+                team_lineup_snapshots
               </span>
             </div>
           </Card>
@@ -1999,6 +2056,12 @@ export default function AdminAutomazioni() {
           await loadAutomationStates();
           await queryClient.invalidateQueries({ queryKey: ["players"] });
         }}
+      />
+
+      {/* MODALE: DIFFERENZE FORMAZIONI & TATTICHE (SOLO ADMIN) */}
+      <AdminLineupDiffModal
+        open={lineupDiffModalOpen}
+        onOpenChange={setLineupDiffModalOpen}
       />
 
       {/* MODALE: GENERATORE CALENDARIO STAGIONALE */}
