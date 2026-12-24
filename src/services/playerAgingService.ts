@@ -156,6 +156,7 @@ export interface AgingSimulationReport {
   decayCount: number;
   retireCount: number;
   finalSeasonCount: number;
+  hofExemptCount: number;
   ageDistribution: AgeGroupSummary[];
   decayedPlayers: DecayedPlayer[];
   retiringPlayers: RetiringPlayer[];
@@ -173,9 +174,10 @@ export function buildAgingAnnouncementContent(
   totalActive: number,
   agedOnlyCount: number,
   decayCount: number,
-  retireCount: number
+  retireCount: number,
+  hofExemptCount: number = 0
 ): string {
-  let md = `La Lega LCSIM ha completato la procedura annuale di **invecchiamento anagrafico** (+1 anno) e adeguamento temporale delle date di nascita per tutti i calciatori della lega (inclusi i calciatori già ritirati, per cui viene preservata immutata la scheda tecnica).\n\n`;
+  let md = `La Lega LCSIM ha completato la procedura annuale di **invecchiamento anagrafico** (+1 anno) e adeguamento temporale delle date di nascita per tutti i calciatori della lega (escluse le leggende della Hall of Fame, la cui età e scheda tecnica restano congelate; per gli altri calciatori già ritirati viene preservata immutata la scheda tecnica).\n\n`;
 
   md += `### 🛑 Calciatori Ritirati Ufficialmente (${retireCount})\n`;
   md += `Al termine della stagione, i seguenti calciatori hanno raggiunto i **35 anni di età**, concludendo ufficialmente la loro carriera agonistica in LCSIM e passando allo status di **RITIRATO**:\n\n`;
@@ -217,6 +219,9 @@ export function buildAgingAnnouncementContent(
   md += `• **Calciatori Totali Invecchiati**: ${totalActive}\n`;
   md += `• **Fascia Under/Equal 30 (Nessun Decadimento)**: ${agedOnlyCount} calciatori\n`;
   md += `• **Fascia Over 30 (Decadimenti Fisico/Tecnici applicati)**: ${decayCount} calciatori\n`;
+  if (hofExemptCount > 0) {
+    md += `• **Leggende Hall of Fame Esentate**: ${hofExemptCount}\n`;
+  }
   md += `• **Soglia di Sicurezza Valori Minimi**: Nessun attributo è sceso al di sotto del punteggio minimo di **30**.\n\n`;
   md += `Tutti i valori complessivi (OVR) sono stati ricalcolati secondo le formule ufficiali di ruolo LCSIM ed EA FC 25.`;
 
@@ -228,17 +233,28 @@ export function buildAgingAnnouncementContent(
  * Non scrive nel database.
  */
 export async function getAgingSimulationReport(): Promise<AgingSimulationReport> {
-  const { data: playersData, error: playersError } = await supabase
-    .from("an_player")
-    .select("*")
-    .or("Squadra.neq.RITIRATO,Squadra.is.null")
-    .order("Età", { ascending: false });
+  const [playersRes, hofRes] = await Promise.all([
+    supabase
+      .from("an_player")
+      .select("*")
+      .or("Squadra.neq.RITIRATO,Squadra.is.null")
+      .order("Età", { ascending: false }),
+    supabase.from("an_hall_of_fame").select("player_id"),
+  ]);
 
-  if (playersError) {
-    throw new Error(`Errore caricamento calciatori attivi: ${playersError.message}`);
+  if (playersRes.error) {
+    throw new Error(`Errore caricamento calciatori attivi: ${playersRes.error.message}`);
+  }
+  if (hofRes.error) {
+    throw new Error(`Errore caricamento Hall of Fame: ${hofRes.error.message}`);
   }
 
-  const players = playersData || [];
+  const hofIds = new Set<number>(
+    (hofRes.data || []).map((row: any) => Number(row.player_id)).filter((id) => Number.isFinite(id))
+  );
+  const hofExemptCount = hofIds.size;
+
+  const players = (playersRes.data || []).filter((p: any) => !hofIds.has(Number(p["ID"])));
   const totalActive = players.length;
 
   const decayedPlayers: DecayedPlayer[] = [];
@@ -356,7 +372,8 @@ export async function getAgingSimulationReport(): Promise<AgingSimulationReport>
     totalActive,
     agedOnlyCount,
     decayedPlayers.length,
-    retiringPlayers.length
+    retiringPlayers.length,
+    hofExemptCount
   );
 
   return {
@@ -365,6 +382,7 @@ export async function getAgingSimulationReport(): Promise<AgingSimulationReport>
     decayCount: decayedPlayers.length,
     retireCount: retiringPlayers.length,
     finalSeasonCount: finalSeasonPlayers.length,
+    hofExemptCount,
     ageDistribution,
     decayedPlayers,
     retiringPlayers,
@@ -390,6 +408,7 @@ export async function executePlayerAgingRpc(
   ea_decayed_count?: number;
   retired_count?: number;
   ea_retired_count?: number;
+  hof_exempt_count?: number;
   error?: string;
 }> {
   try {
@@ -426,6 +445,7 @@ export async function executePlayerAgingRpc(
         retire_count: report.retireCount,
         final_season_count: report.finalSeasonCount,
         aged_only_count: report.agedOnlyCount,
+        hof_exempt_count: report.hofExemptCount,
         executed_at: new Date().toISOString(),
       },
     });
