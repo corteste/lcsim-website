@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Table as TableIcon,
   ChevronRight,
+  Crown,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -96,8 +97,12 @@ export const AgingModal: React.FC<AgingModalProps> = ({
       }
 
       const retiredNote = res.aged_retired_count ? ` e ${res.aged_retired_count} già ritirati` : "";
+      const hofNote =
+        res.hof_exempt_count && res.hof_exempt_count > 0
+          ? ` — ${res.hof_exempt_count} leggende Hall of Fame esentate`
+          : "";
       toast.success(
-        `Invecchiamento completato con successo! Invecchiati ${res.aged_active_count ?? res.aged_count ?? report.totalActive} calciatori attivi${retiredNote}, applicati ${res.decayed_count ?? report.decayCount} decadimenti e ufficializzati ${res.retired_count ?? report.retireCount} nuovi ritiri.`,
+        `Invecchiamento completato con successo! Invecchiati ${res.aged_active_count ?? res.aged_count ?? report.totalActive} calciatori attivi${retiredNote}${hofNote}, applicati ${res.decayed_count ?? report.decayCount} decadimenti e ufficializzati ${res.retired_count ?? report.retireCount} nuovi ritiri.`,
         { icon: "⏳", duration: 6000 }
       );
 
@@ -272,6 +277,19 @@ export const AgingModal: React.FC<AgingModalProps> = ({
                           <span className="text-muted-foreground">
                             I valori degli attributi dei calciatori non possono mai scendere al di sotto di <strong>30</strong>.
                             Se un attributo scenderebbe sotto tale valore a causa del decadimento, viene automaticamente bloccato a 30.
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Alert Esenzione Hall of Fame */}
+                      <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/10 flex items-start gap-3">
+                        <Crown className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                        <div className="text-xs">
+                          <span className="font-bold text-foreground">Esenzione Hall of Fame: </span>
+                          <span className="text-muted-foreground">
+                            Tutti i calciatori presenti nella <strong>Hall of Fame</strong> ({report.hofExemptCount}{" "}
+                            {report.hofExemptCount === 1 ? "leggenda attualmente esentata" : "leggende attualmente esentate"})
+                            sono esclusi automaticamente da incremento età, traslazione date di nascita, decadimenti e ritiri.
                           </span>
                         </div>
                       </div>
