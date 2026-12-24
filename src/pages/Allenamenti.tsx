@@ -557,7 +557,8 @@ const Allenamenti = () => {
           supabase
             .from(PLAYER_TABLE_TRAINING)
             .select("*")
-            .eq("Squadra", currentTeam),
+            .eq("Squadra", currentTeam)
+            .neq("status", "confirmed"),
         ]);
 
         if (playersRes.error) throw playersRes.error;

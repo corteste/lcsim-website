@@ -51,38 +51,38 @@ export async function fetchLeagueStatusSchedules(): Promise<
 }
 
 export async function fetchPendingTrainingsSummary(): Promise<PendingTrainingsSummary> {
-  const { data, error } = await supabase
-    .from("an_player_training")
-    .select("status, xp_cost, Squadra");
+  const [draftsRes, historyRes] = await Promise.all([
+    supabase
+      .from("an_player_training")
+      .select("xp_cost, Squadra")
+      .eq("status", "draft"),
+    supabase
+      .from("an_player_training_history")
+      .select("*", { count: "exact", head: true }),
+  ]);
 
-  if (error) {
-    console.error("Errore fetchPendingTrainingsSummary:", error);
-    return {
-      draftCount: 0,
-      confirmedCount: 0,
-      teamsWithDrafts: 0,
-      totalDraftXp: 0,
-    };
+  if (draftsRes.error) {
+    console.error("Errore fetchPendingTrainingsSummary (drafts):", draftsRes.error);
+  }
+  if (historyRes.error) {
+    console.error("Errore fetchPendingTrainingsSummary (history):", historyRes.error);
   }
 
   let draftCount = 0;
-  let confirmedCount = 0;
   let totalDraftXp = 0;
   const teamsSet = new Set<string>();
 
-  (data || []).forEach((r: any) => {
-    if (r.status === "confirmed") {
-      confirmedCount++;
-    } else {
+  if (!draftsRes.error) {
+    (draftsRes.data || []).forEach((r: any) => {
       draftCount++;
       totalDraftXp += Number(r.xp_cost) || 0;
       if (r.Squadra) teamsSet.add(String(r.Squadra).toUpperCase().trim());
-    }
-  });
+    });
+  }
 
   return {
     draftCount,
-    confirmedCount,
+    confirmedCount: historyRes.error ? 0 : historyRes.count ?? 0,
     teamsWithDrafts: teamsSet.size,
     totalDraftXp,
   };
