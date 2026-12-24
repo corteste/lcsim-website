@@ -191,17 +191,17 @@ export const GK_GLOVES_OPTIONS: AccessoryOption[] = [
  */
 export const POPULAR_SHOE_OPTIONS: AccessoryOption[] = [
   { code: 0, label: "Scarpini Standard EA Sports", category: "EA Sports", description: "Modello classico nero standard" },
-  { code: 1, label: "Nike Mercurial Superfly IX", category: "Nike", description: "Scarpini Nike veloci con collare Flyknit" },
+  { code: 45, label: "Nike Mercurial Superfly IX", category: "Nike", description: "Scarpini Nike veloci con collare Flyknit" },
   { code: 2, label: "Nike Mercurial Vapor XV", category: "Nike", description: "Taglio basso per massima accelerazione" },
-  { code: 8, label: "Nike Phantom GX Elite", category: "Nike", description: "Superficie Gripknit per tocco di palla millimetrico" },
-  { code: 15, label: "Nike Tiempo Legend X", category: "Nike", description: "Tomaia in pelle sintetica FlyTouch Plus" },
+  { code: 49, label: "Nike Phantom GX Elite", category: "Nike", description: "Superficie Gripknit per tocco di palla millimetrico" },
+  { code: 46, label: "Nike Tiempo Legend X", category: "Nike", description: "Tomaia in pelle sintetica FlyTouch Plus" },
   { code: 35, label: "Adidas Predator 24 Elite", category: "Adidas", description: "Linguetta ripiegata e alette Strikeskin" },
   { code: 42, label: "Adidas F50 Elite", category: "Adidas", description: "Leggerezza assoluta e tomaia Fibertouch" },
   { code: 51, label: "Adidas Copa Pure II", category: "Adidas", description: "Pelle Fusionskin morbida per massimo comfort" },
   { code: 84, label: "Puma Future 7 Ultimate", category: "Puma", description: "Fasce Fuzionfit360 e texture 3D" },
   { code: 91, label: "Puma Ultra 5 Carbon", category: "Puma", description: "Suola Speedsystem in carbonio" },
-  { code: 121, label: "Mizuno Morelia Neo IV Beta", category: "Mizuno", description: "Pelle di canguro artigianale giapponese" },
-  { code: 140, label: "New Balance Tekela v4+", category: "New Balance", description: "Tomaia monopezzo Hypoknit senza lacci" },
+  { code: 108, label: "Mizuno Morelia Neo IV Beta", category: "Mizuno", description: "Pelle di canguro artigianale giapponese" },
+  { code: 174, label: "New Balance Tekela v4+", category: "New Balance", description: "Tomaia monopezzo Hypoknit senza lacci" },
   { code: 167, label: "Skechers SKX_01", category: "Skechers", description: "Scarpa da controllo e visione di gioco" },
   { code: 180, label: "Nike Mercurial Dream Speed", category: "Nike", description: "Edizione speciale ad altissima velocità" },
 ];
