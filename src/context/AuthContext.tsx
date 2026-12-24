@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useMemo } from "react";
+import { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/supabaseClient";
 import { AppUser, FreeTeam, TeamOption } from "@/types/auth";
 
@@ -28,6 +29,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STORAGE_KEY = "lcsim_auth_user";
 const ADMIN_TEAM_STORAGE_KEY = "lcsim_admin_selected_team";
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
@@ -36,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [adminSelectedTeam, setAdminSelectedTeamState] = useState<string>("APD");
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [loginTab, setLoginTab] = useState<"login" | "claim">("login");
+  const sessionVersionRef = useRef(0);
 
   // Load available active Serie A teams
   useEffect(() => {
@@ -61,23 +64,118 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadTeams();
   }, []);
 
-  // Restore session from localStorage
+  // Restore and validate session from localStorage against public.app_user
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setUser(parsed);
+    let isCancelled = false;
+    let notifyTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const invalidateStaleSession = (message: string) => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* ignore */
       }
+      setUser(null);
+      notifyTimeout = setTimeout(() => {
+        if (isCancelled) return;
+        toast.info(message);
+        setLoginTab("login");
+        setIsLoginOpen(true);
+      }, 150);
+    };
+
+    try {
       const storedAdminTeam = localStorage.getItem(ADMIN_TEAM_STORAGE_KEY);
       if (storedAdminTeam) {
         setAdminSelectedTeamState(storedAdminTeam);
       }
+
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) {
+        setIsLoading(false);
+        return;
+      }
+
+      const parsed = JSON.parse(stored) as AppUser | null;
+      const parsedId = String(parsed?.id ?? "").trim();
+      const parsedUsername = String(parsed?.username ?? "").trim();
+
+      if (!parsed || !parsedId || !parsedUsername || !UUID_REGEX.test(parsedId)) {
+        invalidateStaleSession(
+          "Sessione obsoleta rilevata: effettua nuovamente l'accesso con il tuo account."
+        );
+        setIsLoading(false);
+        return () => {
+          isCancelled = true;
+          if (notifyTimeout) clearTimeout(notifyTimeout);
+        };
+      }
+
+      setUser(parsed);
+      setIsLoading(false);
+
+      const validationVersion = sessionVersionRef.current;
+
+      void (async () => {
+        try {
+          const { data, error } = await supabase.rpc("rpc_validate_session", {
+            p_user_id: parsedId,
+            p_username: parsedUsername,
+          });
+
+          if (isCancelled || sessionVersionRef.current !== validationVersion) return;
+
+          if (error) {
+            console.warn("Validazione sessione saltata (errore di rete/RPC):", error);
+            return;
+          }
+
+          if (data && data.valid === false) {
+            invalidateStaleSession("Sessione non più valida: effettua nuovamente l'accesso.");
+            return;
+          }
+
+          if (data && data.valid === true && data.user) {
+            const refreshed: AppUser = {
+              id: data.user.id,
+              username: data.user.username,
+              name: data.user.name,
+              team: data.user.team || "",
+              teamFullName: data.user.teamFullName || "",
+              teamAbbr: data.user.teamAbbr || data.user.team || "",
+              isAdmin: Boolean(data.user.isAdmin),
+            };
+
+            const hasChanged =
+              parsed.id !== refreshed.id ||
+              parsed.username !== refreshed.username ||
+              parsed.name !== refreshed.name ||
+              (parsed.team || "") !== refreshed.team ||
+              (parsed.teamFullName || "") !== refreshed.teamFullName ||
+              (parsed.teamAbbr || "") !== refreshed.teamAbbr ||
+              Boolean(parsed.isAdmin) !== refreshed.isAdmin;
+
+            if (hasChanged) {
+              setUser(refreshed);
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(refreshed));
+              } catch {
+                /* ignore */
+              }
+            }
+          }
+        } catch (err) {
+          console.warn("Eccezione validazione sessione:", err);
+        }
+      })();
     } catch {
-      /* ignore */
-    } finally {
       setIsLoading(false);
     }
+
+    return () => {
+      isCancelled = true;
+      if (notifyTimeout) clearTimeout(notifyTimeout);
+    };
   }, []);
 
   const setAdminSelectedTeam = (teamId: string) => {
@@ -124,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: Boolean(data.isAdmin),
       };
 
+      sessionVersionRef.current += 1;
       setUser(appUser);
       if (appUser.isAdmin && appUser.team) {
         setAdminSelectedTeam(appUser.team);
@@ -169,6 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: false,
       };
 
+      sessionVersionRef.current += 1;
       setUser(appUser);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appUser));
       return { success: true };
@@ -216,6 +316,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    sessionVersionRef.current += 1;
     setUser(null);
     localStorage.removeItem(STORAGE_KEY);
   };
