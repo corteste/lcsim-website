@@ -20,16 +20,15 @@ export const SHOE_CODES_FALLBACK: readonly number[] = [
 ];
 
 /**
- * Fallback statico dei 99 codici guanti da portiere disponibili su Supabase Storage
+ * Fallback statico dei 79 codici guanti da portiere validi EA FC 25 disponibili su Supabase Storage
  * (`game-templates/images/gloves/{code}.png`), nel caso la RPC di catalogo non risponda.
  */
 export const GK_GLOVE_CODES_FALLBACK: readonly number[] = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-  23, 24, 25, 26, 27, 28, 50, 51, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83,
-  84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102,
-  103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117,
-  118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 131, 132, 133,
-  134, 135, 136, 137, 138, 139, 140, 141, 142,
+  23, 24, 25, 26, 27, 28, 50, 51, 73, 74, 75, 76, 77, 78, 79, 80, 82, 84, 85,
+  86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103,
+  104, 116, 124, 125, 126, 127, 128, 129, 131, 132, 133, 134, 135, 136, 137,
+  138, 139, 140, 141, 142,
 ];
 
 export function getShoeImageUrl(code: number | null | undefined): string | null {

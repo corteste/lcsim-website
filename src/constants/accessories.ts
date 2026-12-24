@@ -179,11 +179,11 @@ export const GK_GLOVES_OPTIONS: AccessoryOption[] = [
   { code: 7, label: "Nike Vapor Grip 3", category: "Nike", description: "Guanti professionali Nike Vapor Grip con palmo aderente" },
   { code: 9, label: "Adidas Predator Pro", category: "Adidas", description: "Guanti Adidas Predator con elementi Demonskin sul dorso" },
   { code: 15, label: "Adidas Copa Pro", category: "Adidas", description: "Guanti Adidas classici con lattice URG 2.0" },
-  { code: 35, label: "Puma Future Grip Hybrid", category: "Puma", description: "Guanti Puma Future con taglio ibrido" },
-  { code: 64, label: "Reusch Attrakt Freegel", category: "Reusch", description: "Guanti specialistici Reusch con sistema Freegel" },
+  { code: 73, label: "Puma Future Grip Hybrid", category: "Puma", description: "Guanti Puma Future con taglio ibrido" },
+  { code: 99, label: "Reusch Attrakt Freegel", category: "Reusch", description: "Guanti specialistici Reusch con sistema Freegel" },
   { code: 75, label: "Modello EA FC #75", category: "EA Sports", description: "Guanti da portiere modello #75" },
   { code: 141, label: "Puma Ultra Grip 1 RC", category: "Puma", description: "Guanti Puma Ultra ultraleggeri" },
-  { code: 167, label: "Uhlsport Speed Contact Supergrip+", category: "Uhlsport", description: "Guanti Uhlsport con mescola Supergrip+" },
+  { code: 102, label: "Uhlsport Speed Contact Supergrip+", category: "Uhlsport", description: "Guanti Uhlsport con mescola Supergrip+" },
 ];
 
 /**
